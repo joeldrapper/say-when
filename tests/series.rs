@@ -174,3 +174,17 @@ fn reads_no_rule_from_what_isnt_one() {
         assert_eq!(Rule::parse(text), None, "{text}");
     }
 }
+
+#[test]
+fn starts_on_a_day_moved_on_from_the_period_before() {
+    let reader = Reader::new(Options::default());
+    let new_year = day("2026-01-01");
+    let starts = |text: &str| reader.repeats(text, new_year, new_year)[0].repeat.starts;
+    // Two weeks after Christmas 2025, not 2026.
+    let read = &reader.repeats("2 weeks after every christmas", new_year, new_year)[0];
+    assert_eq!(read.repeat.starts, day("2026-01-08"));
+    assert_eq!(read.next[..2], [day("2026-01-08"), day("2027-01-08")]);
+    assert_eq!(starts("2 weeks after the last day of every month"), day("2026-01-14"));
+    // One moved back starts as it did.
+    assert_eq!(starts("2 days before every christmas"), day("2026-12-23"));
+}
