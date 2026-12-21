@@ -105,6 +105,10 @@ impl Iterator for RepeatDays<'_> {
     }
 }
 
+/// How far off the day an offset moves a schedule's first day from is
+/// looked for.
+const MOST_DAYS_MOVED: i64 = 3000;
+
 /// How often a rule comes round.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[non_exhaustive]
@@ -458,7 +462,7 @@ impl Rule {
         named: Option<&Called>,
     ) -> Option<Day> {
         let each = Rule { interval: 1, count: None, until: None, ..self.clone() };
-        for away in 0..=days.min(3000) {
+        for away in 0..=days.min(MOST_DAYS_MOVED) {
             let sides = if away == 0 { &[0][..] } else { &[-away, away][..] };
             for day in sides.iter().filter_map(|away| start.add_days(*away)) {
                 let moves = offset.from(day, None, calendar).is_some_and(|(to, _)| to == start);
@@ -618,11 +622,23 @@ impl Rule {
 
     /// The first day it comes round on, on or after a day: the first of
     /// its days in any period, since one every other week could start this
-    /// week.
+    /// week. One an offset moves on, like two weeks after every Christmas,
+    /// can come from a day in a period before, so it's looked for from as
+    /// far back as [`Rule::anchor`] looks. A rule that takes its day of the
+    /// week, month or year from where it starts is looked for from there.
     pub(crate) fn first_day(&self, from: Day, calendar: &Working) -> Option<Day> {
         let each = Rule { interval: 1, count: None, until: None, ..self.clone() };
         let to = from.add_months(12 * 30).unwrap_or(Day::MAX);
-        each.days(from, from, to, 1, calendar).first().copied()
+        let picks_its_day = self.on.is_some()
+            || self.frequency == Frequency::Daily
+            || !self.by_day.is_empty()
+            || !self.by_month_day.is_empty();
+        let back = match self.offset {
+            Some(offset) if picks_its_day => offset.most_days(calendar).min(MOST_DAYS_MOVED),
+            _ => 0,
+        };
+        let start = from.add_days(-back).unwrap_or(Day::MIN);
+        each.days(start, from, to, 1, calendar).first().copied()
     }
 
     /// The rule as it is when one of its days moves to another and the
