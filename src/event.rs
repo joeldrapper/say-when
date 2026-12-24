@@ -1610,16 +1610,12 @@ impl Sentence<'_> {
                     continue;
                 }
                 let run = &plains[index..index + size];
-                // "March of the Penguins", which isn't in March, but not
-                // "march of next year".
+                // "March of the Penguins", which isn't in March, but not "March
+                // of next year", as then all of it's a day.
                 if is_month(run[0])
                     && plains.get(index + 1) == Some(&"of")
-                    && !plains.iter().skip(index + 2).find(|word| **word != "the").is_some_and(
-                        |word| {
-                            matches!(*word, "next" | "this" | "last" | "year" | "following")
-                                || word.starts_with(|c: char| c.is_ascii_digit())
-                        },
-                    )
+                    && run[1..].iter().all(|word| matches!(*word, "of" | "the"))
+                    && !plains[index + 1..].contains(&"following")
                 {
                     continue;
                 }
