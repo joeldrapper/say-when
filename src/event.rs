@@ -38,7 +38,7 @@ use crate::clock::{
     Clock, Hours, clock_at, clock_time, figures, hour_word, plain_word, range_start,
 };
 use crate::day::{Day, Time};
-use crate::options::{MONTH_WORDS, WEEKDAY_WORDS, ZoneNames};
+use crate::options::{MONTH_WORDS, WEEKDAY_WORDS, ZoneNames, weekday_alias};
 use crate::repeat::{Repeat, RepeatKind};
 use crate::words::{Token, tokens_of};
 use crate::{DayReading, Reader, SpanKind};
@@ -568,6 +568,12 @@ fn could_say_when(word: &str) -> bool {
 /// A month, in full or cut short, like "nov" or "sept".
 fn is_month(word: &str) -> bool {
     word.len() >= 3 && (word == "sept" || MONTH_WORDS.iter().any(|month| month.starts_with(word)))
+}
+
+/// A day of the week, in full or cut short, like "fri" or "thurs".
+fn is_weekday(word: &str) -> bool {
+    weekday_alias(word).is_some()
+        || (word.len() >= 3 && WEEKDAY_WORDS.iter().any(|(name, _)| name.starts_with(word)))
 }
 
 /// A word for how long, after a number.
@@ -1721,7 +1727,9 @@ impl Sentence<'_> {
                 continue;
             }
             // From one time to another, as in "4pm-4.30" and "4pm to 4.30",
-            // where "4.30" isn't 30 April, whatever follows it.
+            // where "4.30" isn't 30 April, whatever follows it. With a weekday
+            // after it, it's the time the last day ends: "friday 4pm to
+            // 10.30 sunday".
             let (before, behind) = dash.unwrap_or((
                 self.before(at, 1).unwrap_or_default(),
                 self.plain(at + 1).unwrap_or_default(),
@@ -1732,9 +1740,7 @@ impl Sentence<'_> {
             let minutes = !behind.contains(':')
                 && !behind.ends_with(".00")
                 && time_figures(behind).is_some_and(|(minutes, _)| minutes);
-            if halved && minutes {
-                continue;
-            }
+            let clocks = halved && minutes;
             // "through to friday".
             let through = matches!(word, "through" | "thru")
                 && plains.get(at + 1).is_some_and(|next| next == "to");
@@ -1765,6 +1771,11 @@ impl Sentence<'_> {
                     }
                     if to > after {
                         right.extend(plains[after..to].iter().map(String::as_str));
+                    }
+                    if clocks
+                        && (left.len() < 2 || !right.get(1).is_some_and(|word| is_weekday(word)))
+                    {
+                        continue;
                     }
                     if right.is_empty() || (left.is_empty() && !until) {
                         continue;
