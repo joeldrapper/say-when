@@ -1121,7 +1121,14 @@ impl Sentence<'_> {
                         "to" | "-" | "–" | "and" | "by" | "for" | "before" | "after" | "from"
                     )
                     && !UNTIL.contains(&plains[other - 1])
-                    && clock_at(&plains, other, false).is_some_and(|(clock, _)| clock.alone)
+                    && clock_at(&plains, other, false).is_some_and(|(clock, size)| {
+                        // Not one that says which of something, as in "Noon
+                        // reminder for the 3pm flight".
+                        clock.alone
+                            && (matches!(plains[other - 1], "at" | "@")
+                                || !named(other + size)
+                                || matches!(plains[other + size], "with" | "in"))
+                    })
             })
     }
 
