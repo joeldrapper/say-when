@@ -329,6 +329,10 @@ const DAY_WORDS: [&str; 26] = [
     "easter",
     "weekend",
 ];
+/// Words that are a day on their own only straight before or after a time,
+/// as in "Night shift sat 19:30", since "sat" and "the sun" are said for
+/// more.
+const DAY_BY_TIME_WORDS: [&str; 2] = ["sat", "sun"];
 /// Words that are part of a day, but say nothing on their own.
 const FILLERS: [&str; 5] = ["on", "the", "this", "next", "by"];
 /// Words that start saying how it repeats.
@@ -385,6 +389,20 @@ fn says_repeat(words: &[&str]) -> bool {
         _ => false,
     }
 }
+
+/// Whether a word says which days something repeats on, so a number after
+/// it is a time, as in "thursdays 6-7.15" and "every weekday 3.15".
+fn repeats_days(word: &str) -> bool {
+    let one = word.strip_suffix('s').unwrap_or(word);
+    one == "weekday" || (one != word && WEEKDAY_WORDS.iter().any(|(name, _)| *name == one))
+}
+
+/// What the name of a street ends with, so what's before it is an address
+/// even in lower case, as in "at 22 beulah hill".
+const STREETS: [&str; 20] = [
+    "road", "rd", "street", "st", "lane", "ln", "avenue", "ave", "close", "drive", "terrace",
+    "gardens", "grove", "court", "crescent", "hill", "way", "row", "mews", "square",
+];
 
 /// Words left behind by what was read after them, like "on" in "on friday".
 const JOINERS: [&str; 9] =
@@ -646,6 +664,18 @@ fn dashed(word: &str) -> Option<(&str, &str)> {
     let is_dash = |c: char| matches!(c, '-' | '–' | '—');
     let (left, right) = word.split_once(is_dash)?;
     (!left.is_empty() && !right.is_empty() && !right.contains(is_dash)).then_some((left, right))
+}
+
+/// The two sides of a word that's from one time to another in the 24-hour
+/// clock with nothing between its hours and minutes, as rotas have it, like
+/// "1930-0800". Not from one year to another, like "2019-2026".
+fn rota_times(word: &str) -> Option<(Clock, Clock)> {
+    let (from, to) = dashed(word)?;
+    let year = |side: &str| side.starts_with("19") || side.starts_with("20");
+    if !all_figures(from, 4, 4) || !all_figures(to, 4, 4) || (year(from) && year(to)) {
+        return None;
+    }
+    Some((clock_at(&[from], 0, true)?.0, clock_at(&[to], 0, true)?.0))
 }
 
 type Times = (Option<Time>, Option<EndTime>, bool);
@@ -992,7 +1022,10 @@ impl Sentence<'_> {
         }
         if before_role == Some(Role::Title)
             && before.is_some_and(|before| {
-                kind(before).is_some() || DAY_WORDS.contains(&before) || is_written_day(before)
+                kind(before).is_some()
+                    || DAY_WORDS.contains(&before)
+                    || is_written_day(before)
+                    || repeats_days(before)
             })
         {
             return true;
@@ -1009,6 +1042,32 @@ impl Sentence<'_> {
         self.free(at + size)
             && after.is_some_and(|after| UNTIL.contains(&after))
             && clock_at(&self.plains(), at + size + 1, false).is_some()
+    }
+
+    /// Whether the bare number after "at" is a building's, as in "at 22
+    /// Beulah Hill 11am": it has a street's name after it, and its time is said
+    /// elsewhere, as one that can't be anything else.
+    fn house_number(&self, lead: usize, at: usize) -> bool {
+        let named = matches!(self.plain(lead), Some("at" | "@"))
+            && self.words[at].text == self.words[at].plain
+            && self.free(at + 1)
+            && self
+                .plain(at + 1)
+                .is_some_and(|word| !could_say_when(word) && !DAY_WORDS.contains(&word))
+            && (self.words[at + 1].text.starts_with(char::is_uppercase)
+                || (at + 2..at + 4)
+                    .any(|at| self.plain(at).is_some_and(|word| STREETS.contains(&word))));
+        if !named {
+            return false;
+        }
+        let plains = self.plains();
+        (0..plains.len()).any(|other| {
+            let alone = |word: &str| clock_at(&[word], 0, false).is_some_and(|(at, _)| at.alone);
+            other != at
+                && self.free(other)
+                && (clock_at(&plains, other, false).is_some_and(|(clock, _)| clock.alone)
+                    || dashed(plains[other]).is_some_and(|(from, to)| alone(from) || alone(to)))
+        })
     }
 
     /// The time it starts, and ends if that's said too: "at 1", "1pm",
@@ -1057,6 +1116,13 @@ impl Sentence<'_> {
                     continue;
                 }
 
+                // "1930-0800".
+                if let Some((from, to)) = rota_times(plains[at]) {
+                    self.take(index, at + 1, Role::Time);
+                    let start = clock_time(from, None, None);
+                    let end = clock_time(to, Some(start), None);
+                    return Some((Some(start), Some(EndTime::At(end)), false));
+                }
                 // "2-4pm", "13:00–14:00" in a word.
                 if let Some((from, to)) = dashed(plains[at])
                     && let (Some((from, _)), Some((to, _))) =
@@ -1088,12 +1154,18 @@ impl Sentence<'_> {
                     && !first.alone
                     && self.before(at, 1).is_some_and(is_month)
                     && !self.before(at, 2).is_some_and(is_date);
+                // Nor one said before its month, as in "from 21 may".
+                let dated = dated
+                    || (!first.alone
+                        && size == 1
+                        && plains.get(at + 1).copied().is_some_and(is_month));
+                let numbered = lead && !first.alone && !ranged && self.house_number(index, at);
                 let counts = if pass == Pass::Led {
                     first.alone || lead || ranged
                 } else {
                     self.beside(at, size)
                 };
-                if dated || !counts {
+                if dated || numbered || !counts {
                     continue;
                 }
                 let mut end = at + size;
@@ -1369,6 +1441,26 @@ impl Sentence<'_> {
         never
     }
 
+    /// Whether a word is straight before or after a time read already.
+    fn next_to_time(&self, index: usize) -> bool {
+        self.role(index + 1) == Some(Role::Time)
+            || index.checked_sub(1).and_then(|before| self.role(before)) == Some(Role::Time)
+    }
+
+    /// Whether a day is only a number like "2nd" with a word of the title
+    /// after it, which may be what it counts, as in "2nd viewing friday".
+    fn may_count(&self, index: usize, size: usize) -> bool {
+        size == 1
+            && self.plain(index).is_some_and(|word| {
+                ordinal_suffix(word).is_some_and(|number| all_figures(number, 1, 2))
+            })
+            && !matches!(self.before(index, 1), Some("on" | "the" | "by"))
+            && self.free(index + 1)
+            && !self.plain(index + 1).is_some_and(|word| {
+                JOINERS.contains(&word) || FILLERS.contains(&word) || word == "with"
+            })
+    }
+
     /// The day, as the longest run of words the day reader reads as one,
     /// the earliest if two are as long, leaving out a run that's only a
     /// word that isn't a day on its own, unless it's the last word typed,
@@ -1399,7 +1491,10 @@ impl Sentence<'_> {
             let to_end = (index..self.words.len()).all(|at| self.free(at));
             let stops = ends[index].iter().copied().chain(to_end.then_some(self.words.len()));
             for size in stops.map(|end| end - index) {
-                if best.as_ref().is_some_and(|(_, most, ..)| size <= *most) {
+                // One that may be counting something gives way to any other.
+                if best.as_ref().is_some_and(|(from, most, ..)| {
+                    size < *most || (size == *most && !self.may_count(*from, *most))
+                }) {
                     continue;
                 }
                 let run = &plains[index..index + size];
@@ -1419,7 +1514,10 @@ impl Sentence<'_> {
                         let alone = DAY_WORDS.contains(&word)
                             || is_written_day(word)
                             || self.reader.names_a_day(word)
-                            || !self.event;
+                            || !self.event
+                            || (DAY_BY_TIME_WORDS.contains(&word)
+                                && self.before(index, 1) != Some("the")
+                                && self.next_to_time(index));
                         let typing = last
                             && word.len() > 1
                             && DAY_WORDS.iter().any(|day| day.starts_with(word));
@@ -1455,7 +1553,25 @@ impl Sentence<'_> {
                 }
             }
         }
-        let (from, size, readings, said) = best?;
+        let (from, mut size, mut readings, said) = best?;
+        // The day of the month after the day of the week, as in "wed 21",
+        // when it's one of the next two months' and nothing but when
+        // follows. A number on its own there is otherwise the title's.
+        if size == 1
+            && self.free(from + 1)
+            && self.role(from + 2).is_none_or(Role::is_when)
+            && let Some((_, weekday)) = WEEKDAY_WORDS.iter().find(|(name, _)| {
+                plains[from].get(..3).is_some_and(|short| name.starts_with(short))
+            })
+            && let Some(date) = self.plain(from + 1).and_then(figures)
+            && let Some(day) = (0..62)
+                .filter_map(|days| today.add_days(days))
+                .find(|day| day.day() == date && day.weekday() == *weekday)
+        {
+            size = 2;
+            readings[0].day = day;
+            readings.truncate(1);
+        }
         let named = from == 0
             && size == 1
             && WEEKDAY_WORDS.iter().any(|(name, _)| Some(*name) == self.plain(0))
@@ -1576,6 +1692,17 @@ impl Sentence<'_> {
             let word = plains[at].as_str();
             let dash = dashed(word);
             if !joins(word) && dash.is_none() {
+                continue;
+            }
+            // From one time to another, as in "4pm-4.30" and "4pm to 4.30",
+            // where "4.30" isn't 30 April, whatever follows it.
+            let (before, behind) = dash.unwrap_or((
+                self.before(at, 1).unwrap_or_default(),
+                self.plain(at + 1).unwrap_or_default(),
+            ));
+            let halved = time_figures(before).is_some_and(|(_, suffix)| !suffix.is_empty());
+            let minutes = time_figures(behind).is_some_and(|(minutes, _)| minutes);
+            if halved && minutes {
                 continue;
             }
             // "through to friday".
