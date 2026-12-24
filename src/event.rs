@@ -1087,6 +1087,51 @@ impl Sentence<'_> {
             && self.timed_elsewhere(at)
     }
 
+    /// Whether "noon" or "midnight" at a place is part of what the event is
+    /// called, as in "Midnight mass at 11:30pm" and "Watch High Noon at 8pm":
+    /// the time it's at is said after it, by "at" or as one that can't be
+    /// anything else.
+    fn named_by_time(&self, at: usize) -> bool {
+        let plains = self.plains();
+        if !matches!(plains[at], "noon" | "midday" | "midnight")
+            || self.words[at].text != self.words[at].plain && self.words[at].text.ends_with(',')
+        {
+            return false;
+        }
+        // It starts the title, or is one of its words, but isn't after a
+        // day, as in "Lunch friday noon".
+        let named = |index: usize| {
+            self.free(index)
+                && !JOINERS.contains(&plains[index])
+                && !FILLERS.contains(&plains[index])
+                && !could_say_when(plains[index])
+                && !DAY_WORDS.contains(&plains[index])
+        };
+        let starts = at == 0 && plains.len() > 1 && named(1);
+        let capital = at > 0
+            && named(at - 1)
+            && [at - 1, at]
+                .iter()
+                .all(|index| self.words[*index].text.starts_with(char::is_uppercase));
+        (starts || capital)
+            && (at + 1..plains.len()).any(|other| {
+                self.free(other)
+                    && !matches!(
+                        plains[other - 1],
+                        "to" | "-" | "–" | "and" | "by" | "for" | "before" | "after" | "from"
+                    )
+                    && !UNTIL.contains(&plains[other - 1])
+                    && clock_at(&plains, other, false).is_some_and(|(clock, size)| {
+                        // Not one that says which of something, as in "Noon
+                        // reminder for the 3pm flight".
+                        clock.alone
+                            && (matches!(plains[other - 1], "at" | "@")
+                                || !named(other + size)
+                                || matches!(plains[other + size], "with" | "in"))
+                    })
+            })
+    }
+
     /// The time it starts, and ends if that's said too: "at 1", "1pm",
     /// "2-4pm", "from 1 to 3", "1pm until 2:30", or only when it ends,
     /// "until 4".
@@ -1142,18 +1187,27 @@ impl Sentence<'_> {
                     let end = clock_time(to, Some(start), None);
                     return Some((Some(start), Some(EndTime::At(end)), false));
                 }
-                // "2-4pm", "13:00–14:00" in a word.
+                // "2-4pm", "13:00–14:00" in a word,
+                // or with its "pm" apart, "2-4 pm".
                 if let Some((from, to)) = dashed(plains[at])
-                    && let (Some((from, _)), Some((to, _))) =
-                        (clock_at(&[from], 0, false), clock_at(&[to], 0, false))
+                    && let apart = usize::from(
+                        self.free(at + 1)
+                            && self.words[at].text.len() == self.words[at].plain.len(),
+                    )
+                    && let ends = [&[to], &plains[at + 1..at + 1 + apart]].concat()
+                    && let (Some((from, _)), Some((to, size))) = (
+                        clock_at(&[from], 0, false),
+                        // "13:00-14:00 PM briefing", which needs no "pm".
+                        clock_at(&ends, 0, false).or_else(|| clock_at(&[to], 0, false)),
+                    )
                 {
                     let counts = if pass == Pass::Led {
                         from.alone || to.alone || lead
                     } else {
-                        self.beside(at, 1)
+                        self.beside(at, size)
                     };
                     if counts {
-                        self.take(index, at + 1, Role::Time);
+                        self.take(index, at + size, Role::Time);
                         let start = range_start(from, to, within);
                         let end = clock_time(to, Some(start), None);
                         return Some((Some(start), Some(EndTime::At(end)), false));
@@ -1181,6 +1235,9 @@ impl Sentence<'_> {
                         && figures(plains[at]).is_some()
                         && plains.get(at + 1).copied().is_some_and(is_month)
                         && !(lead && plains.get(at + 2).copied().is_some_and(is_date)));
+                if !lead && !ranged && self.named_by_time(at) {
+                    continue;
+                }
                 let numbered = lead && !first.alone && !ranged && self.house_number(index, at);
                 let counts = if pass == Pass::Led {
                     first.alone || lead || ranged
@@ -1293,17 +1350,27 @@ impl Sentence<'_> {
                 - word.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.').len();
             let joined = &word[digits..];
             let joined = joined.strip_prefix('-').unwrap_or(joined);
-            let one = digits > 0 && (is_minutes(joined) || is_hours(joined));
+            // After a time it needs nothing after it, as in "Standup 9:30 15
+            // min", and "15m" is minutes, though "100m" is always metres.
+            let timed = index > 0 && self.role(index - 1) == Some(Role::Time);
+            let short = timed
+                && joined == "m"
+                && figures(&word[..digits]).is_some_and(|n| n >= 10 && n % 5 == 0)
+                && !(self.free(index + 1)
+                    && self
+                        .plain(index + 1)
+                        .is_some_and(|word| !JOINERS.contains(&word) && word != "with"));
+            let one = digits > 0 && (is_minutes(joined) || is_hours(joined) || short);
             let (n, unit, size) = if one {
                 (number(&word[..digits]), joined, 1)
             } else {
                 (number(word), self.plain(index + 1).unwrap_or_default(), 2)
             };
-            let Some(n) = n.filter(|_| is_minutes(unit) || is_hours(unit)) else { continue };
-            if (!one && !self.free(index + 1)) || !self.free(index + size) {
+            let Some(n) = n.filter(|_| one || is_minutes(unit) || is_hours(unit)) else { continue };
+            if (!one && !self.free(index + 1)) || (!timed && !self.free(index + size)) {
                 continue;
             }
-            let minutes = if is_minutes(unit) { n } else { n * 60.0 };
+            let minutes = if is_hours(unit) { n * 60.0 } else { n };
             if minutes <= 0.0 || minutes > 12.0 * 60.0 {
                 continue;
             }
@@ -1506,6 +1573,13 @@ impl Sentence<'_> {
         let ends = self.day_ends();
         let plains: Vec<String> = self.words.iter().map(|word| word.plain.clone()).collect();
         let plains: Vec<&str> = plains.iter().map(String::as_str).collect();
+        // A day of the week that names the event, as in "Tuesday club".
+        let names = |from: usize, size: usize| {
+            from == 0
+                && size == 1
+                && WEEKDAY_WORDS.iter().any(|(name, _)| Some(*name) == self.plain(0))
+                && self.free(1)
+        };
         let mut best: Option<(usize, usize, Vec<DayReading>, String)> = None;
         for index in 0..self.words.len() {
             if !self.free(index) {
@@ -1526,12 +1600,25 @@ impl Sentence<'_> {
                 if best.as_ref().is_some_and(|(from, most, ..)| {
                     size < *most
                         || (size == *most
+                            && !(names(*from, *most)
+                                && index > 0
+                                && !self.may_not_be_when(index, size)
+                                && !self.words[index - 1].text.ends_with(','))
                             && (!self.may_not_be_when(*from, *most)
                                 || self.may_not_be_when(index, size)))
                 }) {
                     continue;
                 }
                 let run = &plains[index..index + size];
+                // "March of the Penguins", which isn't in March, but not "March
+                // of next year", as then all of it's a day.
+                if is_month(run[0])
+                    && plains.get(index + 1) == Some(&"of")
+                    && run[1..].iter().all(|word| matches!(*word, "of" | "the"))
+                    && !plains[index + 1..].contains(&"following")
+                {
+                    continue;
+                }
                 let saying: Vec<&str> = run
                     .iter()
                     .copied()
@@ -1606,10 +1693,7 @@ impl Sentence<'_> {
             readings[0].day = day;
             readings.truncate(1);
         }
-        let named = from == 0
-            && size == 1
-            && WEEKDAY_WORDS.iter().any(|(name, _)| Some(*name) == self.plain(0))
-            && self.free(1);
+        let named = names(from, size);
         if !named {
             self.take(from, from + size, Role::Day);
         }
