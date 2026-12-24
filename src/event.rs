@@ -404,6 +404,13 @@ const STREETS: [&str; 20] = [
     "gardens", "grove", "court", "crescent", "hill", "way", "row", "mews", "square",
 ];
 
+/// Words between a time and the street it's near, as in "at 7 outside Baker
+/// Street", so the number isn't the street's.
+const NEARBY: [&str; 15] = [
+    "outside", "in", "on", "near", "by", "opposite", "behind", "off", "from", "for", "with", "to",
+    "down", "round", "and",
+];
+
 /// Words left behind by what was read after them, like "on" in "on friday".
 const JOINERS: [&str; 9] =
     ["on", "at", "from", "between", "starting", "by", "for", "over", "during"];
@@ -1025,7 +1032,8 @@ impl Sentence<'_> {
                 kind(before).is_some()
                     || DAY_WORDS.contains(&before)
                     || is_written_day(before)
-                    || repeats_days(before)
+                    || (repeats_days(before)
+                        && !after.is_some_and(|after| matches!(after, "time" | "times")))
             })
         {
             return true;
@@ -1044,22 +1052,9 @@ impl Sentence<'_> {
             && clock_at(&self.plains(), at + size + 1, false).is_some()
     }
 
-    /// Whether the bare number after "at" is a building's, as in "at 22
-    /// Beulah Hill 11am": it has a street's name after it, and its time is said
-    /// elsewhere, as one that can't be anything else.
-    fn house_number(&self, lead: usize, at: usize) -> bool {
-        let named = matches!(self.plain(lead), Some("at" | "@"))
-            && self.words[at].text == self.words[at].plain
-            && self.free(at + 1)
-            && self
-                .plain(at + 1)
-                .is_some_and(|word| !could_say_when(word) && !DAY_WORDS.contains(&word))
-            && (self.words[at + 1].text.starts_with(char::is_uppercase)
-                || (at + 2..at + 4)
-                    .any(|at| self.plain(at).is_some_and(|word| STREETS.contains(&word))));
-        if !named {
-            return false;
-        }
+    /// Whether a time that can't be anything else, like "11am", is said
+    /// somewhere other than at a word.
+    fn timed_elsewhere(&self, at: usize) -> bool {
         let plains = self.plains();
         (0..plains.len()).any(|other| {
             let alone = |word: &str| clock_at(&[word], 0, false).is_some_and(|(at, _)| at.alone);
@@ -1068,6 +1063,22 @@ impl Sentence<'_> {
                 && (clock_at(&plains, other, false).is_some_and(|(clock, _)| clock.alone)
                     || dashed(plains[other]).is_some_and(|(from, to)| alone(from) || alone(to)))
         })
+    }
+
+    /// Whether the bare number after "at" is a building's, as in "at 22
+    /// Beulah Hill 11am": it has a street's name after it, and its time is said
+    /// elsewhere, as one that can't be anything else.
+    fn house_number(&self, lead: usize, at: usize) -> bool {
+        matches!(self.plain(lead), Some("at" | "@"))
+            && self.words[at].text == self.words[at].plain
+            && self.free(at + 1)
+            && self.plain(at + 1).is_some_and(|word| {
+                !could_say_when(word) && !DAY_WORDS.contains(&word) && !NEARBY.contains(&word)
+            })
+            && (self.words[at + 1].text.starts_with(char::is_uppercase)
+                || (at + 2..at + 4)
+                    .any(|at| self.plain(at).is_some_and(|word| STREETS.contains(&word))))
+            && self.timed_elsewhere(at)
     }
 
     /// The time it starts, and ends if that's said too: "at 1", "1pm",
@@ -1117,7 +1128,9 @@ impl Sentence<'_> {
                 }
 
                 // "1930-0800".
-                if let Some((from, to)) = rota_times(plains[at]) {
+                if let Some((from, to)) = rota_times(plains[at])
+                    && !self.timed_elsewhere(at)
+                {
                     self.take(index, at + 1, Role::Time);
                     let start = clock_time(from, None, None);
                     let end = clock_time(to, Some(start), None);
@@ -1158,6 +1171,7 @@ impl Sentence<'_> {
                 let dated = dated
                     || (!first.alone
                         && size == 1
+                        && figures(plains[at]).is_some()
                         && plains.get(at + 1).copied().is_some_and(is_month));
                 let numbered = lead && !first.alone && !ranged && self.house_number(index, at);
                 let counts = if pass == Pass::Led {
@@ -1447,6 +1461,14 @@ impl Sentence<'_> {
             || index.checked_sub(1).and_then(|before| self.role(before)) == Some(Role::Time)
     }
 
+    /// Whether a day may be part of what the event is instead: one that may
+    /// be counting something, or "SAT" or "sun".
+    fn may_not_be_when(&self, index: usize, size: usize) -> bool {
+        self.may_count(index, size)
+            || (size == 1
+                && self.plain(index).is_some_and(|word| DAY_BY_TIME_WORDS.contains(&word)))
+    }
+
     /// Whether a day is only a number like "2nd" with a word of the title
     /// after it, which may be what it counts, as in "2nd viewing friday".
     fn may_count(&self, index: usize, size: usize) -> bool {
@@ -1455,6 +1477,7 @@ impl Sentence<'_> {
                 ordinal_suffix(word).is_some_and(|number| all_figures(number, 1, 2))
             })
             && !matches!(self.before(index, 1), Some("on" | "the" | "by"))
+            && !self.words[index].text.ends_with([':', ','])
             && self.free(index + 1)
             && !self.plain(index + 1).is_some_and(|word| {
                 JOINERS.contains(&word) || FILLERS.contains(&word) || word == "with"
@@ -1491,9 +1514,12 @@ impl Sentence<'_> {
             let to_end = (index..self.words.len()).all(|at| self.free(at));
             let stops = ends[index].iter().copied().chain(to_end.then_some(self.words.len()));
             for size in stops.map(|end| end - index) {
-                // One that may be counting something gives way to any other.
+                // One that may be something else gives way to any other as long.
                 if best.as_ref().is_some_and(|(from, most, ..)| {
-                    size < *most || (size == *most && !self.may_count(*from, *most))
+                    size < *most
+                        || (size == *most
+                            && (!self.may_not_be_when(*from, *most)
+                                || self.may_not_be_when(index, size)))
                 }) {
                     continue;
                 }
@@ -1701,7 +1727,11 @@ impl Sentence<'_> {
                 self.plain(at + 1).unwrap_or_default(),
             ));
             let halved = time_figures(before).is_some_and(|(_, suffix)| !suffix.is_empty());
-            let minutes = time_figures(behind).is_some_and(|(minutes, _)| minutes);
+            // "10:00" and "10.00" are never dates, so what follows can be the
+            // day it ends.
+            let minutes = !behind.contains(':')
+                && !behind.ends_with(".00")
+                && time_figures(behind).is_some_and(|(minutes, _)| minutes);
             if halved && minutes {
                 continue;
             }
