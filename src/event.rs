@@ -1173,12 +1173,14 @@ impl Sentence<'_> {
                     && !first.alone
                     && self.before(at, 1).is_some_and(is_month)
                     && !self.before(at, 2).is_some_and(is_date);
-                // Nor one said before its month, as in "from 21 may".
+                // Nor one said before its month, as in "from 21 may", unless
+                // the month has its own after it, as in "at 9 june 15".
                 let dated = dated
                     || (!first.alone
                         && size == 1
                         && figures(plains[at]).is_some()
-                        && plains.get(at + 1).copied().is_some_and(is_month));
+                        && plains.get(at + 1).copied().is_some_and(is_month)
+                        && !(lead && plains.get(at + 2).copied().is_some_and(is_date)));
                 let numbered = lead && !first.alone && !ranged && self.house_number(index, at);
                 let counts = if pass == Pass::Led {
                     first.alone || lead || ranged
