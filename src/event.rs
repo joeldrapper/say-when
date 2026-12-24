@@ -1924,8 +1924,7 @@ impl Sentence<'_> {
         if day.first().is_some_and(|word| is_weekday(word)) {
             return true;
         }
-        let Some(End { day: last, time: None, span: None }) =
-            self.end(&day.join(" "), self.context.today)
+        let Some(End { day: last, time: None, .. }) = self.end(&day.join(" "), self.context.today)
         else {
             return false;
         };
