@@ -1727,8 +1727,8 @@ impl Sentence<'_> {
                 continue;
             }
             // From one time to another, as in "4pm-4.30" and "4pm to 4.30",
-            // where "4.30" isn't 30 April, whatever follows it. With a weekday
-            // after it, it's the time the last day ends: "friday 4pm to
+            // where "4.30" isn't 30 April, whatever follows it. With another
+            // day after it, it's the time the last day ends: "friday 4pm to
             // 10.30 sunday".
             let (before, behind) = dash.unwrap_or((
                 self.before(at, 1).unwrap_or_default(),
@@ -1772,9 +1772,7 @@ impl Sentence<'_> {
                     if to > after {
                         right.extend(plains[after..to].iter().map(String::as_str));
                     }
-                    if clocks
-                        && (left.len() < 2 || !right.get(1).is_some_and(|word| is_weekday(word)))
-                    {
+                    if clocks && !self.ends_on(&left, &right) {
                         continue;
                     }
                     if right.is_empty() || (left.is_empty() && !until) {
@@ -1913,6 +1911,29 @@ impl Sentence<'_> {
             }),
             _ => (end_day >= start_day).then_some(Range { start_day, end_day, times: None }),
         }
+    }
+
+    /// Whether what follows a time that could be a date, "10.30", is the
+    /// day it ends: "sunday", "next sunday" or "may 18" after "friday
+    /// 4pm". Not a place, "at 8 Whytecliffe Rd", nor the date of the
+    /// weekday said first, as in "friday 4pm-4.30 may 16".
+    fn ends_on(&self, left: &[&str], right: &[&str]) -> bool {
+        let (Some((_, day)), true) = (right.split_first(), left.len() > 1) else {
+            return false;
+        };
+        if day.first().is_some_and(|word| is_weekday(word)) {
+            return true;
+        }
+        let Some(End { day: last, time: None, span: None }) =
+            self.end(&day.join(" "), self.context.today)
+        else {
+            return false;
+        };
+        day.iter().any(|word| is_weekday(word))
+            || !left.iter().any(|word| is_weekday(word))
+            || self
+                .end(&left.join(" "), last)
+                .is_none_or(|first| first.day.weekday() != last.weekday())
     }
 
     /// One side of a range: a day, and maybe a time, and nothing else. Not
