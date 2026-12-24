@@ -1116,7 +1116,10 @@ impl Sentence<'_> {
         (starts || capital)
             && (at + 1..plains.len()).any(|other| {
                 self.free(other)
-                    && !matches!(plains[other - 1], "to" | "-" | "–" | "and" | "by")
+                    && !matches!(
+                        plains[other - 1],
+                        "to" | "-" | "–" | "and" | "by" | "for" | "before" | "after" | "from"
+                    )
                     && !UNTIL.contains(&plains[other - 1])
                     && clock_at(&plains, other, false).is_some_and(|(clock, _)| clock.alone)
             })
@@ -1177,13 +1180,16 @@ impl Sentence<'_> {
                     let end = clock_time(to, Some(start), None);
                     return Some((Some(start), Some(EndTime::At(end)), false));
                 }
-                // "2-4pm", "13:00–14:00" in a word.
+                // "2-4pm", "13:00–14:00" in a word,
                 // or with its "pm" apart, "2-4 pm".
                 if let Some((from, to)) = dashed(plains[at])
-                    && let ends = [&[to], plains.get(at + 1..at + 2).unwrap_or_default()].concat()
+                    && let apart = usize::from(
+                        self.free(at + 1)
+                            && self.words[at].text.len() == self.words[at].plain.len(),
+                    )
+                    && let ends = [&[to], &plains[at + 1..at + 1 + apart]].concat()
                     && let (Some((from, _)), Some((to, size))) =
                         (clock_at(&[from], 0, false), clock_at(&ends, 0, false))
-                    && (size == 1 || self.free(at + 1))
                 {
                     let counts = if pass == Pass::Led {
                         from.alone || to.alone || lead
@@ -1339,7 +1345,11 @@ impl Sentence<'_> {
             let timed = index > 0 && self.role(index - 1) == Some(Role::Time);
             let short = timed
                 && joined == "m"
-                && figures(&word[..digits]).is_some_and(|n| n >= 10 && n % 5 == 0);
+                && figures(&word[..digits]).is_some_and(|n| n >= 10 && n % 5 == 0)
+                && !(self.free(index + 1)
+                    && self
+                        .plain(index + 1)
+                        .is_some_and(|word| !JOINERS.contains(&word) && word != "with"));
             let one = digits > 0 && (is_minutes(joined) || is_hours(joined) || short);
             let (n, unit, size) = if one {
                 (number(&word[..digits]), joined, 1)
@@ -1582,6 +1592,7 @@ impl Sentence<'_> {
                         || (size == *most
                             && !(names(*from, *most)
                                 && index > 0
+                                && !self.may_not_be_when(index, size)
                                 && !self.words[index - 1].text.ends_with(','))
                             && (!self.may_not_be_when(*from, *most)
                                 || self.may_not_be_when(index, size)))
@@ -1593,10 +1604,12 @@ impl Sentence<'_> {
                 // "march of next year".
                 if is_month(run[0])
                     && plains.get(index + 1) == Some(&"of")
-                    && !plains.get(index + 2).is_some_and(|word| {
-                        matches!(*word, "next" | "this" | "last")
-                            || word.starts_with(|c: char| c.is_ascii_digit())
-                    })
+                    && !plains.iter().skip(index + 2).find(|word| **word != "the").is_some_and(
+                        |word| {
+                            matches!(*word, "next" | "this" | "last" | "year" | "following")
+                                || word.starts_with(|c: char| c.is_ascii_digit())
+                        },
+                    )
                 {
                     continue;
                 }
