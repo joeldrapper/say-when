@@ -1372,8 +1372,9 @@ impl Sentence<'_> {
     /// The day, as the longest run of words the day reader reads as one,
     /// the earliest if two are as long, leaving out a run that's only a
     /// word that isn't a day on its own, unless it's the last word typed,
-    /// and anything straight after "at", which is a place, like "at the
-    /// Sun". A week or a weekend, like "next week" or "this weekend", is
+    /// anything straight after "at", which is a place, like "at the Sun",
+    /// and one word straight after "with", which is who it's with, like
+    /// "Tea with Tom". A week or a weekend, like "next week" or "this weekend", is
     /// all of it, though a weekend not said to be which is the event's
     /// name, like "Weekend in Dorset". A day of the week that starts the
     /// title and names the event, like "Friday drinks", stays in it.
@@ -1409,6 +1410,8 @@ impl Sentence<'_> {
                     .collect();
                 match saying[..] {
                     [] => continue,
+                    // Who it's with, however short their name is, like Tom.
+                    [_] if self.event && self.before(index, 1) == Some("with") => continue,
                     [word] => {
                         let last = index + size == self.words.len();
                         // With no title to be part of, as when it's only
