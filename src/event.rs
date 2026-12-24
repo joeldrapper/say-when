@@ -1195,8 +1195,11 @@ impl Sentence<'_> {
                             && self.words[at].text.len() == self.words[at].plain.len(),
                     )
                     && let ends = [&[to], &plains[at + 1..at + 1 + apart]].concat()
-                    && let (Some((from, _)), Some((to, size))) =
-                        (clock_at(&[from], 0, false), clock_at(&ends, 0, false))
+                    && let (Some((from, _)), Some((to, size))) = (
+                        clock_at(&[from], 0, false),
+                        // "13:00-14:00 PM briefing", which needs no "pm".
+                        clock_at(&ends, 0, false).or_else(|| clock_at(&[to], 0, false)),
+                    )
                 {
                     let counts = if pass == Pass::Led {
                         from.alone || to.alone || lead
