@@ -1089,6 +1089,10 @@ pub(crate) struct Span {
 /// What a tree is worked out for: the day it is, and where.
 pub(crate) struct Context<'a> {
     pub today: Day,
+    /// The day that days to come are counted from: today, or yesterday to
+    /// someone still up after midnight, whose tomorrow is today (see
+    /// [`crate::Reader::still_up`]).
+    pub from: Day,
     pub locale: Locale,
     pub calendar: &'a Working,
     pub named: &'a [Named],
@@ -1132,14 +1136,21 @@ impl Context<'_> {
             YearRef::Coming => Some(self.today.year()),
             YearRef::Exact(year) => Some(year),
             YearRef::Ahead(years) => {
-                i32::try_from(i64::from(self.today.year()).checked_add(years)?).ok()
+                i32::try_from(i64::from(self.counting(years).year()).checked_add(years)?).ok()
             }
         }
     }
 
+    /// The day so many days, weeks, months or years are counted from. Only
+    /// what's to come is counted from the day before to someone still up:
+    /// "this week" and "2 days ago" are today's.
+    fn counting(&self, ahead: i64) -> Day {
+        if ahead > 0 { self.from } else { self.today }
+    }
+
     /// The span some weeks, months or years from the one today is in.
     fn period(&self, unit: Unit, ahead: i64) -> Option<Span> {
-        let today = self.today;
+        let today = self.counting(ahead);
         match unit {
             Unit::Week => {
                 let first = self.locale.week_of(today)?.add_days(ahead.checked_mul(7)?)?;
@@ -1167,6 +1178,7 @@ impl Context<'_> {
             SpanExpr::Weekend(which) => {
                 // The coming Saturday, or on a Sunday, yesterday's: the
                 // weekend it is, whichever day a week starts on.
+                let today = self.counting(which.ahead());
                 let from =
                     if today.weekday() == Weekday::Sunday { today.add_days(-1)? } else { today };
                 let saturday = from.next(Weekday::Saturday)?.add_days(7 * which.ahead())?;
@@ -1251,18 +1263,18 @@ impl Context<'_> {
     }
 
     pub fn day(&self, expr: &DayExpr) -> Option<Found> {
-        let today = self.today;
+        let (today, from) = (self.today, self.from);
         let calendar = self.calendar;
         Some(match expr {
-            DayExpr::FromToday(days) => Found::plain(today.add_days(*days)?),
+            DayExpr::FromToday(days) => Found::plain(self.counting(*days).add_days(*days)?),
             DayExpr::Weekday { weekday, which } => Found::plain(match which {
                 Which::Last => today.previous_before(*weekday)?,
-                Which::Next => self.locale.week_of(today)?.add_days(7)?.next(*weekday)?,
-                Which::Unsaid | Which::This => today.next_after(*weekday)?,
+                Which::Next => self.locale.week_of(from)?.add_days(7)?.next(*weekday)?,
+                Which::Unsaid | Which::This => from.next_after(*weekday)?,
             }),
             DayExpr::WeekdayThisWeek(weekday) => {
-                let day = today.next_after(*weekday)?;
-                if day >= self.locale.week_of(today)?.add_days(7)? {
+                let day = from.next_after(*weekday)?;
+                if day >= self.locale.week_of(from)?.add_days(7)? {
                     return None;
                 }
                 Found::plain(day)
@@ -1329,7 +1341,8 @@ impl Context<'_> {
                 }
             }
             DayExpr::FromNow { count, unit, ago } => {
-                let day = moved(today, if *ago { -*count } else { *count }, *unit, calendar)?;
+                let count_from = if *ago { today } else { from };
+                let day = moved(count_from, if *ago { -*count } else { *count }, *unit, calendar)?;
                 let length = plural(*count, unit.name());
                 Found::how(day, if *ago { format!("{length} ago") } else { format!("in {length}") })
             }
@@ -1400,10 +1413,10 @@ impl Context<'_> {
                 }
             }
             DayExpr::WeekdayWeeks { weekday, weeks } => {
-                Found::plain(today.next_after(*weekday)?.add_days(weeks.checked_mul(7)?)?)
+                Found::plain(from.next_after(*weekday)?.add_days(weeks.checked_mul(7)?)?)
             }
             DayExpr::WeekdayAfterNext(weekday) => {
-                Found::plain(self.locale.week_of(today)?.add_days(14)?.next(*weekday)?)
+                Found::plain(self.locale.week_of(from)?.add_days(14)?.next(*weekday)?)
             }
             DayExpr::WeekdayBeside { weekday, before, base } => {
                 let from = self.day(base)?;
@@ -1427,7 +1440,9 @@ impl Context<'_> {
                 Found::plain(pick(&within, 1, |day| day.weekday() == *weekday)?)
             }
             DayExpr::WeekdayNear { weekday, count, unit, ago } => {
-                let about = moved(today, if *ago { -*count } else { *count }, *unit, calendar)?;
+                let count_from = if *ago { today } else { from };
+                let about =
+                    moved(count_from, if *ago { -*count } else { *count }, *unit, calendar)?;
                 let day = about.nearest(*weekday)?;
                 let length = plural(*count, unit.name());
                 let far = if *ago { format!("{length} ago") } else { format!("in {length}") };

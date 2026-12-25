@@ -92,6 +92,10 @@ It has no clock, no time zones, no address book and no country's public
 holidays. The caller says:
 
 - **the day it is**, with every reading;
+- **that someone's still up** after midnight (`Reader::still_up`), and when
+  their day ends, like 3am. "Tomorrow", said at 1am, is then the day
+  they'll wake up to, and "in 2 days", "friday" and "next week" are
+  counted from the day that hasn't ended for them;
 - **where it's reading** (`Locale`): the UK, the US, Ireland, Australia,
   New Zealand or Canada. That decides the order of a date in figures
   ("3/4" is 3 April in the UK and 4 March in the US, and both in Canada),

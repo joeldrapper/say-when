@@ -77,7 +77,9 @@ end)` is the word, whatever's in it.
 It has no clock, no time zones, no address book and no country's public
 holidays. You say:
 
-- **the day it is**, with every reading;
+- **the day it is**, with every reading. `reader.stillUp(today, '03:00')`
+  is a reader for someone who hasn't been to bed yet, for whom "tomorrow"
+  said at 1am is the day they'll wake up to;
 - **where it's reading**, as `locale`: `'uk'`, `'us'`, `'ireland'`,
   `'australia'`, `'new-zealand'` or `'canada'`. That decides the order of
   a date in figures ("3/4" is 3 April in the UK and 4 March in the US), the

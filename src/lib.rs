@@ -103,6 +103,15 @@ pub struct Reader {
     calendar: Arc<Working>,
     named: Vec<Named>,
     zones: Arc<Zones>,
+    still_up: Option<StillUp>,
+}
+
+/// Whoever's asking hasn't been to bed: the day it's been since midnight,
+/// and the time of night their day ends.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct StillUp {
+    today: Day,
+    until: Time,
 }
 
 /// The names time zones go by, as a reader keeps them.
@@ -122,6 +131,7 @@ impl Reader {
             calendar: Arc::new(Working::weekdays()),
             named: Vec::new(),
             zones: Arc::default(),
+            still_up: None,
         }
     }
 
@@ -153,12 +163,49 @@ impl Reader {
         self
     }
 
+    /// A reader for someone still up after midnight, whose day ends at a
+    /// time of night, like 3am: until they've slept, "tomorrow" is `today`,
+    /// the day they'll wake up to. So is every day to come that's counted
+    /// or named from where they are: "in 2 days", "friday", "next week".
+    /// "Today", "tonight", "this week", dates and days gone by are the
+    /// calendar's.
+    ///
+    /// The day the calendar would have it is a second reading, wherever
+    /// there's more than one: for someone up early, not late. And it's the
+    /// first for a time that's still in the same night, as "tomorrow at
+    /// 1am" is the night to come.
+    ///
+    /// Only what's read on `today` is read so. Whether it's that late is
+    /// for the caller to say, who knows the time and when the day ends.
+    pub fn still_up(&self, today: Day, until: Time) -> Reader {
+        Reader { still_up: Some(StillUp { today, until }), ..self.clone() }
+    }
+
+    /// This reader by the calendar alone, and the time of night the day
+    /// ends, if it's read for someone still up on a day.
+    pub(crate) fn by_calendar(&self, today: Day) -> Option<(Reader, Time)> {
+        let still = self.still_up.filter(|still| still.today == today)?;
+        Some((Reader { still_up: None, ..self.clone() }, still.until))
+    }
+
+    /// The day that days to come are counted from.
+    fn counted_from(&self, today: Day) -> Day {
+        let up = self.still_up.is_some_and(|still| still.today == today);
+        if up { today.add_days(-1).unwrap_or(today) } else { today }
+    }
+
     pub(crate) fn parser<'a>(&'a self, tokens: &'a [words::Token]) -> Parser<'a> {
         Parser { tokens, named: &self.named, locale: self.options.locale, calendar: &self.calendar }
     }
 
     fn context(&self, today: Day) -> Context<'_> {
-        Context { today, locale: self.options.locale, calendar: &self.calendar, named: &self.named }
+        Context {
+            today,
+            from: self.counted_from(today),
+            locale: self.options.locale,
+            calendar: &self.calendar,
+            named: &self.named,
+        }
     }
 
     /// A reader that also reads "his", "her" and "their" as whoever some
@@ -193,6 +240,21 @@ impl Reader {
     /// words, the likeliest first. A day read more than one way is given
     /// once, as it was read first.
     pub fn days(&self, text: &str, today: Day) -> Vec<DayReading> {
+        let mut readings = self.read_days(text, today);
+        // The days the calendar would have it, to someone still up.
+        if let Some((calendar, _)) = self.by_calendar(today) {
+            for reading in calendar.read_days(text, today) {
+                if !readings.iter().any(|each| each.day == reading.day) {
+                    readings.push(reading);
+                }
+            }
+        }
+        readings
+    }
+
+    /// The days a phrase might mean, counted only from where the reader
+    /// has them counted from.
+    fn read_days(&self, text: &str, today: Day) -> Vec<DayReading> {
         let tokens = words::tokens(text);
         let parser = self.parser(&tokens);
         let context = self.context(today);
@@ -395,14 +457,56 @@ impl Reader {
     /// Thursday, "3" the 3rd and in three days, weeks, months and years.
     /// Never a day before today.
     pub fn suggest_days(&self, typed: &str, today: Day) -> Vec<DaySuggestion> {
+        let found = self.suggested(typed, today);
+        let Some((calendar, _)) = self.by_calendar(today) else { return found };
+        // Several counts from one number are offered one way only, or
+        // there'd be twice as many as anyone could look through.
+        if found.len() > 1 && typed.trim_start().starts_with(|c: char| c.is_ascii_digit()) {
+            return found;
+        }
+        // "T" is Today, then Tomorrow, as ever, which has every day in it.
+        let other = calendar.suggested(typed, today);
+        if found.iter().all(|each| other.iter().any(|other| other.day == each.day)) {
+            return other;
+        }
+        // Each beside the day the calendar has it on, whose name, like "In
+        // 2 days", isn't said twice.
+        let mut other = other.into_iter();
+        let mut both: Vec<DaySuggestion> = Vec::new();
+        let mut found = found.into_iter();
+        loop {
+            let pair = [found.next(), other.next()];
+            if pair.iter().all(Option::is_none) {
+                return both;
+            }
+            for mut each in pair.into_iter().flatten() {
+                if both.iter().any(|had| had.day == each.day) {
+                    continue;
+                }
+                if both.iter().any(|had| had.name == each.name) {
+                    each.name = None;
+                }
+                both.push(each);
+            }
+        }
+    }
+
+    /// The days what's typed might mean, counted only from where the
+    /// reader has them counted from.
+    fn suggested(&self, typed: &str, today: Day) -> Vec<DaySuggestion> {
         let text = suggest::searched(typed);
         if text.is_empty() {
             return Vec::new();
         }
         // The short forms first, which know half-typed words best, then
         // whatever else a longer phrase might mean.
-        let short = suggest::Suggester { today, locale: self.options.locale }.days(&text);
-        let read = self.days(&text, today).into_iter().filter(|reading| reading.day >= today);
+        let short = suggest::Suggester {
+            today,
+            from: self.counted_from(today),
+            locale: self.options.locale,
+        }
+        .days(&text);
+        let read = self.read_days(&text, today).into_iter().filter(|reading| reading.day >= today);
         // "3 working days", with the "in" before it left unsaid, as it can
         // be from "3 weeks".
         let counted = short.is_empty()
@@ -413,7 +517,7 @@ impl Reader {
         let read: Vec<DayReading> = read.collect();
         let mut found: Vec<DaySuggestion> = Vec::new();
         if counted && read.is_empty() {
-            for DayReading { day, how, about } in self.days(&format!("in {text}"), today) {
+            for DayReading { day, how, about } in self.read_days(&format!("in {text}"), today) {
                 if day < today {
                     continue;
                 }

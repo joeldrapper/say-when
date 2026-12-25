@@ -74,6 +74,15 @@ test('reads with what only the caller knows', () => {
 	assert.equal(fourDays.isWorkingDay('2026-11-20'), false);
 });
 
+test('reads as someone still up after midnight means it', () => {
+	const up = new Reader().stillUp('2026-12-25', '03:00');
+	assert.deepEqual(
+		up.days('tomorrow', '2026-12-25').map(({ day }) => day),
+		['2026-12-25', '2026-12-26']
+	);
+	assert.equal(up.days('tomorrow', '2026-12-26')[0]?.day, '2026-12-27');
+});
+
 test('reads about whoever a title names', () => {
 	const reader = new Reader({
 		namedDates: [{ names: ['eli'], what: ['birthday'], month: 3, day: 14, label: 'Eli’s birthday' }]

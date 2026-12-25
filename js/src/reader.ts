@@ -530,6 +530,23 @@ export class Reader {
 	}
 
 	/**
+	 * A reader for someone still up after midnight, whose day ends at a time
+	 * of night, like 3am: until they've slept, "tomorrow" is `today`, the day
+	 * they'll wake up to, and so is every day to come that's counted or named
+	 * from where they are, like "in 2 days" and "friday". The day the
+	 * calendar would have it is a second reading. Only what's read on
+	 * `today` is read so, and whether it's that late is for you to say.
+	 */
+	stillUp(today: DayLike, until: TimeLike): Reader {
+		const id = this.#ask('still_up', {
+			today: dayOf(today, 'today'),
+			until: timeOf(until, 'until')
+		}) as number;
+		adopting = { id, locale: this.locale };
+		return new Reader();
+	}
+
+	/**
 	 * Every day a phrase might mean, by every reading that uses all its
 	 * words, the likeliest first: "tomorrow", "next fri", "9 dec", "3
 	 * working days before christmas", "mum's birthday".

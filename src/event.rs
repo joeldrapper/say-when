@@ -2593,6 +2593,18 @@ fn hear(reader: &Reader, text: &str, context: &EventContext, event: bool) -> Opt
         .or(given)
         .unwrap_or(context.fallback_day);
     let mut others = day.as_ref().map(|(_, _, others)| others.clone()).unwrap_or_default();
+    // "Tomorrow at 1am", said by someone still up, is the night to come,
+    // and not the one it still is: the calendar's tomorrow.
+    if !midnight
+        && repeated.is_none()
+        && let Some((_, until)) = reader.by_calendar(today)
+        && time.and_then(|(start, ..)| start).is_some_and(|start| start < until)
+        && let Some(next) = start_day.add_days(1)
+        && let Some(calendar) = others.iter().position(|other| *other == next)
+    {
+        others[calendar] = start_day;
+        start_day = next;
+    }
     // "at midnight" is as the day ends.
     if midnight && let Some(next) = start_day.add_days(1) {
         others.push(start_day);
