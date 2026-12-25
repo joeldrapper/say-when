@@ -1262,24 +1262,14 @@ impl Sentence<'_> {
         enum Pass {
             Led,
             Beside,
-            Until,
         }
-        for pass in [Pass::Led, Pass::Beside, Pass::Until] {
+        for pass in [Pass::Led, Pass::Beside] {
             for index in 0..self.words.len() {
                 if !self.free(index) {
                     continue;
                 }
                 let plains = self.plains();
                 let word = plains[index];
-                // "until 4": only when it ends.
-                if pass == Pass::Until {
-                    if !UNTIL.contains(&word) || !self.free(index + 1) {
-                        continue;
-                    }
-                    let Some((end, size)) = clock_at(&plains, index + 1, true) else { continue };
-                    self.take(index, index + 1 + size, Role::Time);
-                    return Some((None, Some(EndTime::After(end)), false));
-                }
                 let lead = pass == Pass::Led && leads(word);
                 let mut at = if lead { index + 1 } else { index };
                 // "at about 9".
@@ -1378,6 +1368,22 @@ impl Sentence<'_> {
                 self.take(if lead { index } else { at }, end, Role::Time);
                 return Some((Some(start), finish, first.midnight && finish.is_none()));
             }
+        }
+        self.until().map(|end| (None, Some(end), false))
+    }
+
+    /// Only when it ends: "until 4".
+    fn until(&mut self) -> Option<EndTime> {
+        for index in 0..self.words.len() {
+            if !self.free(index)
+                || !self.free(index + 1)
+                || !self.plain(index).is_some_and(|word| UNTIL.contains(&word))
+            {
+                continue;
+            }
+            let Some((end, size)) = clock_at(&self.plains(), index + 1, true) else { continue };
+            self.take(index, index + 1 + size, Role::Time);
+            return Some(EndTime::After(end));
         }
         None
     }
@@ -2490,7 +2496,7 @@ fn hear(reader: &Reader, text: &str, context: &EventContext, event: bool) -> Opt
     let repeating = event && (0..plains.len()).any(|at| says_repeat(&plains[at..]));
     let ranged = if repeating || soon.is_some() { None } else { sentence.ranges() };
     let time = if let Some((_, time)) = soon {
-        Some((Some(time), None, false))
+        Some((Some(time), sentence.until(), false))
     } else if ranged.is_some_and(|range| range.times.is_some()) {
         None
     } else {
