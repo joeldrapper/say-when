@@ -1008,6 +1008,18 @@ impl Sentence<'_> {
         false
     }
 
+    /// The part of the day it is each time, when a word's that: "saturday
+    /// mornings", "every morning".
+    fn weekly_part(&self, index: usize) -> Option<Part> {
+        let word = self.plain(index)?;
+        let before = self.before(index, 1)?;
+        if is_weekday(before) {
+            parts(word)
+        } else {
+            part(word).filter(|_| matches!(before, "every" | "each"))
+        }
+    }
+
     /// The part of the day it's in, if it's said: with a day or a time,
     /// like "tomorrow morning", "this evening", "tonight" or "11 at
     /// night", which say when and leave the title, or as what the event
@@ -1017,18 +1029,13 @@ impl Sentence<'_> {
         let (mut said, mut named, mut today) = (None, None, false);
         for index in 0..self.words.len() {
             let word = self.words[index].plain.clone();
-            // "saturday mornings", which the repeat reads.
-            let weekly = parts(&word).filter(|_| self.before(index, 1).is_some_and(is_weekday));
+            // "saturday mornings" and "every morning", which the repeat reads.
+            let weekly = self.weekly_part(index);
             if weekly.is_some() && self.event && self.free(index) {
                 said = said.or(weekly);
                 continue;
             }
             let Some(found) = part(&word).filter(|_| self.free(index)) else { continue };
-            // And "every morning".
-            if self.event && matches!(self.before(index, 1), Some("every" | "each")) {
-                said = said.or(Some(found));
-                continue;
-            }
             let free =
                 |sentence: &Sentence, back: usize| index >= back && sentence.free(index - back);
             if word == "tonight" {
@@ -1087,7 +1094,7 @@ impl Sentence<'_> {
                 kind(before).is_some()
                     || DAY_WORDS.contains(&before)
                     || is_written_day(before)
-                    || (repeats_days(before)
+                    || ((repeats_days(before) || self.weekly_part(at - 1).is_some())
                         && !after.is_some_and(|after| matches!(after, "time" | "times")))
             })
         {
@@ -1472,7 +1479,8 @@ impl Sentence<'_> {
                 && !self.words[end - 1].text.ends_with([':', ','])
                 && self.free(end)
                 && self.plain(end).is_some_and(|word| {
-                    !JOINERS.iter().chain(&DAY_WORDS).chain(&UNTIL).any(|each| *each == word)
+                    word != "with"
+                        && !JOINERS.iter().chain(&DAY_WORDS).chain(&UNTIL).any(|each| *each == word)
                 });
             if metres || !(led || from_now) || !(index..end).all(|at| self.free(at)) {
                 continue;
