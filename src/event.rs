@@ -395,7 +395,7 @@ fn says_repeat(words: &[&str]) -> bool {
         ["half", "yearly", ..] | ["twice", "yearly", ..] => true,
         ["twice", "a" | "per", "year", ..] => true,
         // "saturday mornings".
-        [day, part, ..] if is_weekday(day) && parts(part).is_some() => true,
+        [days, part, ..] if says_days(days) && parts(part).is_some() => true,
         // "alternate days", "alternate tuesdays", but not "alternate route".
         ["alternate", next, ..] => {
             let one = next.strip_suffix('s').unwrap_or(next);
@@ -598,6 +598,12 @@ fn is_month(word: &str) -> bool {
 fn is_weekday(word: &str) -> bool {
     weekday_alias(word).is_some()
         || (word.len() >= 3 && WEEKDAY_WORDS.iter().any(|(name, _)| name.starts_with(word)))
+}
+
+/// A word for a day of the week or several of them, which a part of the day
+/// is said after, like "tuesday", "tuesdays", "weekend" and "mwf".
+fn says_days(word: &str) -> bool {
+    is_weekday(word) || repeats_days(word) || matches!(word, "weekend" | "weekends")
 }
 
 /// A word for how long, after a number.
@@ -1009,12 +1015,16 @@ impl Sentence<'_> {
     }
 
     /// The part of the day it is each time, when a word's that: "saturday
-    /// mornings", "every morning".
+    /// mornings", "weekday evenings", "every weekday morning", "every morning".
     fn weekly_part(&self, index: usize) -> Option<Part> {
         let word = self.plain(index)?;
         let before = self.before(index, 1)?;
-        if is_weekday(before) {
-            parts(word)
+        if says_days(before) {
+            // "every weekday morning" too. "Every saturday morning" is read
+            // as "saturday morning" is.
+            let each =
+                !is_weekday(before) && matches!(self.before(index, 2), Some("every" | "each"));
+            parts(word).or_else(|| part(word).filter(|_| each))
         } else {
             part(word).filter(|_| matches!(before, "every" | "each"))
         }
