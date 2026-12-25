@@ -2391,11 +2391,15 @@ fn side(reader: &Reader, said: &str, from: Day) -> Option<End> {
 /// The day a time's on when it's said by someone still up, and it's still
 /// before their day ends: "tomorrow at 1am" is the night to come, and not
 /// the one it still is, so it's the calendar's tomorrow, which is among
-/// what else the day could be.
+/// what else the day could be. So is anything else that would be in the
+/// night it still is, like "friday at 1am", said on Friday, which is a
+/// week on.
 fn night_to_come(reader: &Reader, today: Day, day: Day, time: Time, others: &[Day]) -> Option<Day> {
     let (_, until) = reader.by_calendar(today)?;
     let next = day.add_days(1)?;
-    (time < until && others.contains(&next)).then_some(next)
+    let mut later =
+        others.iter().copied().filter(|other| *other == next || (day == today && *other > day));
+    later.next().filter(|_| time < until)
 }
 
 /// The time one side of a range says, when its words are a time and

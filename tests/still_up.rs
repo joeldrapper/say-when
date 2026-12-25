@@ -46,6 +46,7 @@ fn days_to_come_are_counted_from_the_day_that_hasnt_ended() {
         (FRIDAY, "next week", &["2026-12-28"]),
         // The calendar's, whoever's up.
         (FRIDAY, "today", &["2026-12-25"]),
+        (FRIDAY, "in 0 days", &["2026-12-25"]),
         (FRIDAY, "a week today", &["2027-01-01"]),
         (FRIDAY, "24 december", &["2027-12-24"]),
         (FRIDAY, "26 december", &["2026-12-26"]),
@@ -125,6 +126,9 @@ fn an_event_is_on_the_day_theyll_wake_up_to() {
         ("Call in 2 hours", FRIDAY, at(3, 0), None),
         // The night to come, not the one it still is.
         ("Taxi tomorrow at 1am", "2026-12-26", at(1, 0), Some(FRIDAY)),
+        ("Taxi in 2 days at 1am", "2026-12-27", at(1, 0), Some("2026-12-26")),
+        ("Taxi friday at 1am", "2027-01-01", at(1, 0), Some(FRIDAY)),
+        ("Taxi in 1 working day at 1am", "2026-12-28", at(1, 0), Some(FRIDAY)),
         ("Taxi tomorrow at 4am", FRIDAY, at(4, 0), Some("2026-12-26")),
     ] {
         let read = up_on(FRIDAY).event(text, &context);

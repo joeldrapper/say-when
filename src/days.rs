@@ -1341,7 +1341,7 @@ impl Context<'_> {
                 }
             }
             DayExpr::FromNow { count, unit, ago } => {
-                let count_from = if *ago { today } else { from };
+                let count_from = if *ago { today } else { self.counting(*count) };
                 let day = moved(count_from, if *ago { -*count } else { *count }, *unit, calendar)?;
                 let length = plural(*count, unit.name());
                 Found::how(day, if *ago { format!("{length} ago") } else { format!("in {length}") })
@@ -1440,7 +1440,7 @@ impl Context<'_> {
                 Found::plain(pick(&within, 1, |day| day.weekday() == *weekday)?)
             }
             DayExpr::WeekdayNear { weekday, count, unit, ago } => {
-                let count_from = if *ago { today } else { from };
+                let count_from = if *ago { today } else { self.counting(*count) };
                 let about =
                     moved(count_from, if *ago { -*count } else { *count }, *unit, calendar)?;
                 let day = about.nearest(*weekday)?;
