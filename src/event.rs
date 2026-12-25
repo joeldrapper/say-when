@@ -1618,11 +1618,15 @@ impl Sentence<'_> {
                     });
                     // "every quarter hour" and "every quarter final" aren't
                     // every three months.
-                    let part = self.plain(last) == Some("quarter")
-                        && self.plain(last + 1).is_some_and(|next| {
-                            is_hours(next)
-                                || matches!(next, "of" | "past" | "to" | "final" | "finals")
-                        });
+                    // Nor are "every quarter of an hour" and longer.
+                    let part = (start..=last).any(|at| {
+                        self.free(at)
+                            && self.plain(at) == Some("quarter")
+                            && self.plain(at + 1).is_some_and(|next| {
+                                is_hours(next)
+                                    || matches!(next, "of" | "past" | "to" | "final" | "finals")
+                            })
+                    });
                     if !self.free(last) || leads_on || part {
                         continue;
                     }
