@@ -2231,7 +2231,15 @@ impl Sentence<'_> {
         // "fri to sun" is the Sunday after.
         let second = |words: &[String]| {
             let found = read_owned(words, today)?;
-            if found.day < start.day { read_owned(words, start.day) } else { Some(found) }
+            if found.day >= start.day {
+                return Some(found);
+            }
+            // To someone still up, "tomorrow 1am to 4am" is all in the
+            // night to come, though 4am alone would be this morning's.
+            let by_calendar = self.reader.by_calendar(today).and_then(|(calendar, _)| {
+                side(&calendar, &words.join(" "), today).filter(|end| end.day >= start.day)
+            });
+            by_calendar.or_else(|| read_owned(words, start.day))
         };
         // "1 jan 2-3" is from 2 to 3 on the 1st, not from the 1st to the 3rd.
         if let [.., one, other, hour] = left
@@ -2304,43 +2312,9 @@ impl Sentence<'_> {
                 .is_none_or(|first| first.day.weekday() != last.weekday())
     }
 
-    /// One side of a range: a day, and maybe a time, and nothing else. Not
-    /// a bare number, which is a time or a date only beside something else.
+    /// One side of a range (see [`side`]).
     fn end(&self, said: &str, from: Day) -> Option<End> {
-        if said.is_empty() || said.bytes().all(|byte| byte.is_ascii_digit()) {
-            return None;
-        }
-        if let Some(reading) = self.reader.days(said, from).first() {
-            // A span, like "next year", that the day is the start of, and
-            // not a word half typed, like "mon" for "month".
-            let span = self.reader.span(said, from).filter(|span| span.first == reading.day);
-            return Some(End {
-                day: reading.day,
-                time: None,
-                span: span.map(|span| (span.first, span.last)),
-            });
-        }
-        // A day and then a time, "fri 6pm", "fri at 6", "9 dec 11", or a
-        // time and then a day, "6pm fri". The time's
-        // looked for first, as it's quick to say it isn't one.
-        let words: Vec<&str> = said.split(' ').collect();
-        let read = |day: &[&str], time: &[&str], first: bool| {
-            // A bare number is a time only after a day that's plainly one,
-            // as "friday 3" and "9 dec 11" are, and "next week 2" isn't.
-            let plainly = match day {
-                [.., before, last] if is_month(last) && is_date(before) => true,
-                [.., before, last] if is_date(last) && is_month(before) => true,
-                [.., last] => DAY_WORDS.contains(last),
-                [] => false,
-            };
-            let time = side_time(time, first || !plainly)?;
-            let day = self.reader.days(&day.join(" "), from).first()?.day;
-            Some(End { day, time: Some(time), span: None })
-        };
-        let splits = || 1..words.len();
-        splits()
-            .find_map(|split| read(&words[..split], &words[split..], false))
-            .or_else(|| splits().find_map(|split| read(&words[split..], &words[..split], true)))
+        side(self.reader, said, from)
     }
 
     /// Where it is: what follows "at" or "@", up to the next of what's
@@ -2370,6 +2344,58 @@ impl Sentence<'_> {
         }
         None
     }
+}
+
+/// One side of a range: a day, and maybe a time, and nothing else. Not
+/// a bare number, which is a time or a date only beside something else.
+fn side(reader: &Reader, said: &str, from: Day) -> Option<End> {
+    if said.is_empty() || said.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    if let Some(reading) = reader.days(said, from).first() {
+        // A span, like "next year", that the day is the start of, and
+        // not a word half typed, like "mon" for "month".
+        let span = reader.span(said, from).filter(|span| span.first == reading.day);
+        return Some(End {
+            day: reading.day,
+            time: None,
+            span: span.map(|span| (span.first, span.last)),
+        });
+    }
+    // A day and then a time, "fri 6pm", "fri at 6", "9 dec 11", or a
+    // time and then a day, "6pm fri". The time's
+    // looked for first, as it's quick to say it isn't one.
+    let words: Vec<&str> = said.split(' ').collect();
+    let read = |day: &[&str], time: &[&str], first: bool| {
+        // A bare number is a time only after a day that's plainly one,
+        // as "friday 3" and "9 dec 11" are, and "next week 2" isn't.
+        let plainly = match day {
+            [.., before, last] if is_month(last) && is_date(before) => true,
+            [.., before, last] if is_date(last) && is_month(before) => true,
+            [.., last] => DAY_WORDS.contains(last),
+            [] => false,
+        };
+        let time = side_time(time, first || !plainly)?;
+        let days: Vec<Day> =
+            reader.days(&day.join(" "), from).iter().map(|reading| reading.day).collect();
+        let day = *days.first()?;
+        let day = night_to_come(reader, from, day, time, &days).unwrap_or(day);
+        Some(End { day, time: Some(time), span: None })
+    };
+    let splits = || 1..words.len();
+    splits()
+        .find_map(|split| read(&words[..split], &words[split..], false))
+        .or_else(|| splits().find_map(|split| read(&words[split..], &words[..split], true)))
+}
+
+/// The day a time's on when it's said by someone still up, and it's still
+/// before their day ends: "tomorrow at 1am" is the night to come, and not
+/// the one it still is, so it's the calendar's tomorrow, which is among
+/// what else the day could be.
+fn night_to_come(reader: &Reader, today: Day, day: Day, time: Time, others: &[Day]) -> Option<Day> {
+    let (_, until) = reader.by_calendar(today)?;
+    let next = day.add_days(1)?;
+    (time < until && others.contains(&next)).then_some(next)
 }
 
 /// The time one side of a range says, when its words are a time and
@@ -2593,16 +2619,13 @@ fn hear(reader: &Reader, text: &str, context: &EventContext, event: bool) -> Opt
         .or(given)
         .unwrap_or(context.fallback_day);
     let mut others = day.as_ref().map(|(_, _, others)| others.clone()).unwrap_or_default();
-    // "Tomorrow at 1am", said by someone still up, is the night to come,
-    // and not the one it still is: the calendar's tomorrow.
     if !midnight
         && repeated.is_none()
-        && let Some((_, until)) = reader.by_calendar(today)
-        && time.and_then(|(start, ..)| start).is_some_and(|start| start < until)
-        && let Some(next) = start_day.add_days(1)
-        && let Some(calendar) = others.iter().position(|other| *other == next)
+        && let Some((Some(start), ..)) = time
+        && let Some(next) = night_to_come(reader, today, start_day, start, &others)
     {
-        others[calendar] = start_day;
+        others.retain(|other| *other != next);
+        others.insert(0, start_day);
         start_day = next;
     }
     // "at midnight" is as the day ends.

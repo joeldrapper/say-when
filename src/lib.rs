@@ -464,8 +464,16 @@ impl Reader {
         if found.len() > 1 && typed.trim_start().starts_with(|c: char| c.is_ascii_digit()) {
             return found;
         }
-        // "T" is Today, then Tomorrow, as ever, which has every day in it.
-        let other = calendar.suggested(typed, today);
+        // The calendar's tomorrow goes by its day of the week, as it isn't
+        // tomorrow to whoever's asking.
+        let mut other = calendar.suggested(typed, today);
+        let next = today.add_days(1);
+        for each in &mut other {
+            if Some(each.day) == next && each.name.as_deref() == Some("Tomorrow") {
+                each.name = Some(each.day.weekday().name().to_string());
+            }
+        }
+        // "T" is Today and the day after, as ever, which has them all in it.
         if found.iter().all(|each| other.iter().any(|other| other.day == each.day)) {
             return other;
         }

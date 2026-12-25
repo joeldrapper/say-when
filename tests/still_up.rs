@@ -79,13 +79,13 @@ fn a_picker_offers_both() {
             .collect()
     };
     let named = |day: &str, name: &str| (day.to_string(), Some(name.to_string()));
-    assert_eq!(said("tomorrow"), [named("2026-12-25", "Today"), named("2026-12-26", "Tomorrow")]);
+    assert_eq!(said("tomorrow"), [named("2026-12-25", "Today"), named("2026-12-26", "Saturday")]);
     assert_eq!(said("tom"), said("tomorrow"));
     assert_eq!(
         said("t")[..3],
         [
             named("2026-12-25", "Today"),
-            named("2026-12-26", "Tomorrow"),
+            named("2026-12-26", "Saturday"),
             named("2026-12-29", "Tuesday")
         ]
     );
@@ -124,6 +124,19 @@ fn an_event_is_on_the_day_theyll_wake_up_to() {
         let read = up_on(FRIDAY).event(text, &context);
         assert_eq!((read.start_day, read.start_time), (day(start), Some(time)), "{text:?}");
         assert_eq!(read.others, other.map(day).into_iter().collect::<Vec<_>>(), "{text:?}");
+    }
+    // And so is one from a time to another.
+    let saturday = "2026-12-26";
+    for (text, start, from, end, to) in [
+        ("Taxi tomorrow 1am-2am", saturday, 1, saturday, 2),
+        ("Taxi tomorrow at 1am to tomorrow at 2am", saturday, 1, saturday, 2),
+        ("Taxi tomorrow 1am to 4am", saturday, 1, saturday, 4),
+        ("Party tomorrow 9pm to 1am", FRIDAY, 21, saturday, 1),
+        ("Work tomorrow 9am-5pm", FRIDAY, 9, FRIDAY, 17),
+    ] {
+        let read = up_on(FRIDAY).event(text, &context);
+        assert_eq!((read.start_day, read.start_time), (day(start), Some(at(from, 0))), "{text:?}");
+        assert_eq!((read.end_day, read.end_time), (day(end), Some(at(to, 0))), "{text:?}");
     }
     let read = up_on(FRIDAY).event("Run every day from tomorrow at 7", &context);
     assert_eq!(read.start_day, today);
