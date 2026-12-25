@@ -474,7 +474,8 @@ impl Reader {
             }
         }
         // "T" is Today and the day after, as ever, which has them all in it.
-        if found.iter().all(|each| other.iter().any(|other| other.day == each.day)) {
+        let same_first = found.first().map(|each| each.day) == other.first().map(|each| each.day);
+        if same_first && found.iter().all(|each| other.iter().any(|other| other.day == each.day)) {
             return other;
         }
         // Each beside the day the calendar has it on, whose name, like "In

@@ -104,6 +104,12 @@ fn a_picker_offers_both() {
             named("2028-12-24", "In 2 years"),
         ]
     );
+    // The day they mean stays first, when the calendar has both.
+    let monday = up_on(MONDAY).suggest_days("next friday", day(MONDAY));
+    assert_eq!(
+        monday.iter().map(|each| each.day.to_string()).collect::<Vec<_>>(),
+        ["2027-01-01", "2027-01-08"]
+    );
     // Not a day that's gone.
     assert_eq!(said("24")[0], ("2027-01-24".to_string(), None));
 }
