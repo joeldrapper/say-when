@@ -1407,15 +1407,20 @@ impl Sentence<'_> {
                 }
                 self.take(if lead { index } else { at }, end, Role::Time);
                 // "at 3 in the office until 5".
-                let finish = finish.or_else(|| self.until());
+                if finish.is_none()
+                    && let Some(second) = self.until()
+                {
+                    start = range_start(first, second, within);
+                    finish = Some(EndTime::At(clock_time(second, Some(start), None)));
+                }
                 return Some((Some(start), finish, first.midnight && finish.is_none()));
             }
         }
-        self.until().map(|end| (None, Some(end), false))
+        self.until().map(|end| (None, Some(EndTime::After(end)), false))
     }
 
     /// Only when it ends: "until 4".
-    fn until(&mut self) -> Option<EndTime> {
+    fn until(&mut self) -> Option<Clock> {
         for index in 0..self.words.len() {
             if !self.free(index)
                 || !self.free(index + 1)
@@ -1429,7 +1434,7 @@ impl Sentence<'_> {
                 continue;
             }
             self.take(index, index + 1 + size, Role::Time);
-            return Some(EndTime::After(end));
+            return Some(end);
         }
         None
     }
@@ -2572,7 +2577,7 @@ fn hear_by(reader: &Reader, text: &str, context: &EventContext, event: bool) -> 
     let repeating = event && (0..plains.len()).any(|at| says_repeat(&plains[at..]));
     let ranged = if repeating || soon.is_some() { None } else { sentence.ranges() };
     let time = if let Some((_, time)) = soon {
-        Some((Some(time), sentence.until(), false))
+        Some((Some(time), sentence.until().map(EndTime::After), false))
     } else if ranged.is_some_and(|range| range.times.is_some()) {
         None
     } else {
