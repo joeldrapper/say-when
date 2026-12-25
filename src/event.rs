@@ -1373,13 +1373,16 @@ impl Sentence<'_> {
                 if !lead && !ranged && self.named_by_time(at) {
                     continue;
                 }
-                // Nor when it ends, as in "until 5pm", but "Run through 5pm"
-                // is at 5.
+                // Nor any word of when it ends, as in "until 5pm" or "until
+                // quarter to five pm", but "Run through 5pm" is at 5.
                 let ends = !lead
-                    && at > 0
-                    && self.free(at - 1)
-                    && UNTIL.contains(&plains[at - 1])
-                    && !matches!(plains[at - 1], "through" | "thru");
+                    && (at.saturating_sub(6)..at).any(|from| {
+                        self.free(from)
+                            && UNTIL.contains(&plains[from])
+                            && !matches!(plains[from], "through" | "thru")
+                            && clock_at(&plains, from + 1, true)
+                                .is_some_and(|(_, size)| at <= from + size)
+                    });
                 if ends {
                     continue;
                 }
