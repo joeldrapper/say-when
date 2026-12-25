@@ -2782,7 +2782,9 @@ fn hear_by(reader: &Reader, text: &str, context: &EventContext, event: bool) -> 
             && i64::from(start_time.minutes()) - i64::from(end.minutes()) < 12 * 60
     };
     let ended = only_ends.and(end);
-    let long = minutes_long.or(default_length.filter(|_| ended.is_some_and(too_long)));
+    let long = minutes_long
+        .or(days_long.filter(|_| last_day.is_none()).map(|days| days * 24 * 60))
+        .or(default_length.filter(|_| ended.is_some_and(too_long)));
     let start_time = match (only_ends, long, end) {
         (Some(_), Some(minutes), Some(end)) => {
             Time::from_minutes(i64::from(end.minutes()) - minutes)
