@@ -74,6 +74,10 @@ impl Repeat {
 const WORKING: [Weekday; 5] =
     [Weekday::Monday, Weekday::Tuesday, Weekday::Wednesday, Weekday::Thursday, Weekday::Friday];
 
+/// The parts of a day, said after the days something's on: "every morning",
+/// "tuesday evenings".
+const PARTS: [&str; 4] = ["morning", "afternoon", "evening", "night"];
+
 /// What a rule leaves out, to be filled in from the day it starts.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Fill {
@@ -205,6 +209,10 @@ impl RepeatParser<'_> {
             add(&working, true, at + 1);
         }
         // "tue", "tues", "tuesday", "tuesdays", or half typed, "tu".
+        // "mwf", as a timetable has it.
+        if text == "mwf" {
+            add(&[Weekday::Monday, Weekday::Wednesday, Weekday::Friday], false, at + 1);
+        }
         let one = if text.len() > 3 { text.strip_suffix('s').unwrap_or(text) } else { text };
         let least = if self.parser.last(at) { 2 } else { 3 };
         let weekday = weekday_alias(text).or_else(|| weekday_alias(one)).or_else(|| {
@@ -279,13 +287,25 @@ impl RepeatParser<'_> {
             || matches!(self.parser.tokens.get(at), Some(Token::Ordinal(2)));
         let n = if other { Some(2) } else { self.parser.number(at) };
         let from = if n.is_some() { at + 1 } else { at };
-        self.parser
+        let mut found: Vec<_> = self
+            .parser
             .unit(from)
             .into_iter()
             .filter_map(|(unit, times, end)| {
                 Some((n.unwrap_or(1).checked_mul(times)?, frequency(unit)?, end))
             })
-            .collect()
+            .collect();
+        // Every quarter is every three months, as "quarterly" is.
+        if self.is(from, &["quarter", "quarters"])
+            && let Some(months) = n.unwrap_or(1).checked_mul(3)
+        {
+            found.push((months, Frequency::Monthly, from + 1));
+        }
+        // "every morning" is every day. When in it is for a time to say.
+        if n.is_none() && PARTS.iter().any(|part| self.parser.exactly(from, part)) {
+            found.push((1, Frequency::Daily, from + 1));
+        }
+        found
     }
 
     /// "daily", "weekly", "fortnightly", "monthly", "quarterly", "yearly".
@@ -310,6 +330,28 @@ impl RepeatParser<'_> {
             .filter(|(words, ..)| self.is(at, words))
             .map(|(_, n, unit)| (*n, *unit, at + 1))
             .collect();
+        // "bi-weekly", "bi-monthly", "bi-annually", which is two words here.
+        for (words, n, unit) in [
+            (&["weekly"][..], 2, Frequency::Weekly),
+            (&["monthly"], 2, Frequency::Monthly),
+            (&["annually", "annual"], 6, Frequency::Monthly),
+        ] {
+            let bi = self.parser.exactly(at, "bi");
+            let semi = self.parser.exactly(at, "semi") && n == 6;
+            if (bi || semi) && self.is(at + 1, words) {
+                found.push((n, unit, at + 2));
+            }
+        }
+        // "twice a year", "twice yearly": every six months, as "biannually"
+        // is. Twice a week or a month is no rule without the days.
+        if self.parser.exactly(at, "twice") {
+            let a = self.parser.number(at + 1) == Some(1) || self.is(at + 1, &["per"]);
+            let end = if a { at + 2 } else { at + 1 };
+            let year = if a { self.is(end, &["year"]) } else { self.is(end, &["yearly"]) };
+            if year {
+                found.push((6, Frequency::Monthly, end + 1));
+            }
+        }
         // "half yearly", "half-yearly", "six monthly": every six months.
         let half = self.is(at, &["half"]) && self.is(at + 1, &["yearly"]);
         let six = self.parser.number(at) == Some(6) && self.is(at + 1, &["monthly"]);
@@ -681,7 +723,7 @@ impl RepeatParser<'_> {
             return None;
         }
         let mut end = at + 1;
-        if self.is(end, &["it"]) {
+        if self.is(end, &["it", "its"]) {
             end += 1;
         } else if self.is(end, &["i"]) && self.is(end + 1, &["do", "did", "finish"]) {
             end += if self.is(end + 2, &["it"]) { 3 } else { 2 };
@@ -712,6 +754,17 @@ impl RepeatParser<'_> {
         found.push(seen);
         if at >= self.parser.tokens.len() {
             return;
+        }
+        // "every saturday morning", "saturday mornings": which part of the
+        // day is for a time to say.
+        let weekday = at > 0 && !self.weekdays(at - 1).is_empty();
+        if weekday
+            && self
+                .parser
+                .word(at)
+                .is_some_and(|word| PARTS.contains(&word.strip_suffix('s').unwrap_or(word)))
+        {
+            self.tails(at + 1, Tail { at: at + 1, ..seen }, found);
         }
         if seen.starts.is_none() && self.is(at, &["from", "starting", "beginning", "start"]) {
             let from = if self.is(at + 1, &["from"]) { at + 2 } else { at + 1 };
@@ -825,7 +878,7 @@ fn end(starts: Day, (n, unit): (i64, Unit), calendar: &Working) -> Option<Day> {
 
 /// The words a unit is said with, as `Parser::unit` reads them, but for
 /// working days and weekdays, which aren't repeated by.
-const UNIT_WORDS: [&str; 19] = [
+const UNIT_WORDS: [&str; 23] = [
     "day",
     "days",
     "d",
@@ -840,6 +893,10 @@ const UNIT_WORDS: [&str; 19] = [
     "months",
     "mo",
     "mos",
+    "mth",
+    "mths",
+    "quarter",
+    "quarters",
     "year",
     "years",
     "y",

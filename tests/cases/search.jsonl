@@ -264,16 +264,16 @@
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-30","name":null}]},"text":"the last working day of novembe","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-30","name":null}]},"text":"the last working day of november","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-10","name":"In 3 weeks"}]},"text":"3 w","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"3 wo","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"3 wor","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"3 work","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"3 worki","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"3 workin","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"3 working","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-23","name":"In 3 working days"}]},"text":"3 wo","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-23","name":"In 3 working days"}]},"text":"3 wor","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-23","name":"In 3 working days"}]},"text":"3 work","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-23","name":"In 3 working days"}]},"text":"3 worki","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-23","name":"In 3 working days"}]},"text":"3 workin","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-23","name":"In 3 working days"}]},"text":"3 working","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[]},"text":"3 working d","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"3 working da","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"3 working day","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"3 working days","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-23","name":"In 3 working days"}]},"text":"3 working da","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-23","name":"In 3 working days"}]},"text":"3 working day","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-23","name":"In 3 working days"}]},"text":"3 working days","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[]},"text":"3 working days b","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[]},"text":"3 working days be","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[]},"text":"3 working days bef","today":"2026-10-20"}
@@ -290,14 +290,14 @@
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-12-22","name":null}]},"text":"3 working days before christma","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-12-22","name":null}]},"text":"3 working days before christmas","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[]},"text":"a f","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"a fo","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"a for","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"a fort","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"a fortn","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"a fortni","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"a fortnig","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"a fortnigh","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"a fortnight","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-03","name":"In 2 weeks"}]},"text":"a fo","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-03","name":"In 2 weeks"}]},"text":"a for","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-03","name":"In 2 weeks"}]},"text":"a fort","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-03","name":"In 2 weeks"}]},"text":"a fortn","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-03","name":"In 2 weeks"}]},"text":"a fortni","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-03","name":"In 2 weeks"}]},"text":"a fortnig","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-03","name":"In 2 weeks"}]},"text":"a fortnigh","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-03","name":"In 2 weeks"}]},"text":"a fortnight","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[]},"text":"a fortnight a","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[]},"text":"a fortnight af","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[]},"text":"a fortnight aft","today":"2026-10-20"}
@@ -1102,7 +1102,7 @@
 {"out":{"corrected":"weeks","days":[]},"text":"aweeks","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-27","name":null}]},"text":"a w later","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[]},"text":"a wk ago","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-03","name":null}]},"text":"in a fortnight","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-03","name":"In 2 weeks"}]},"text":"in a fortnight","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-03","name":null}]},"text":"a fortnight hence","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-20","name":null}]},"text":"a months from now","today":"2026-10-20"}
 {"out":{"corrected":"months","days":[]},"text":"amonths","today":"2026-10-20"}
@@ -1117,7 +1117,7 @@
 {"out":{"corrected":null,"days":[]},"text":"a working day ago","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-21","name":null}]},"text":"in a workdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-21","name":null}]},"text":"a workdays hence","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"a weekdays","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-21","name":"In 1 weekday"}]},"text":"a weekdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-21","name":null}]},"text":"a business days from now","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[]},"text":"abusiness days","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-21","name":null}]},"text":"1 day later","today":"2026-10-20"}
@@ -1145,9 +1145,9 @@
 {"out":{"corrected":null,"days":[]},"text":"1 working day ago","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-21","name":null}]},"text":"in 1 workdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-21","name":null}]},"text":"1 workdays hence","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"1 weekdays","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-21","name":"In 1 weekday"}]},"text":"1 weekdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-21","name":null}]},"text":"1 business days from now","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"1business days","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-21","name":"In 1 working day"}]},"text":"1business days","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-22","name":null}]},"text":"2 day later","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-22","name":"In 2 days"}]},"text":"in 2 d","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-22","name":null}]},"text":"2 d hence","today":"2026-10-20"}
@@ -1171,9 +1171,9 @@
 {"out":{"corrected":null,"days":[]},"text":"2 working day ago","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-22","name":null}]},"text":"in 2 workdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-22","name":null}]},"text":"2 workdays hence","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"2 weekdays","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-22","name":"In 2 weekdays"}]},"text":"2 weekdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-22","name":null}]},"text":"2 business days from now","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"2business days","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-22","name":"In 2 working days"}]},"text":"2business days","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-22","name":null}]},"text":"two day later","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[]},"text":"two days ago","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-22","name":"In 2 days"}]},"text":"in two d","today":"2026-10-20"}
@@ -1199,7 +1199,7 @@
 {"out":{"corrected":null,"days":[]},"text":"two working day ago","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-22","name":null}]},"text":"in two workdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-22","name":null}]},"text":"two workdays hence","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"two weekdays","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-22","name":"In 2 weekdays"}]},"text":"two weekdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-22","name":null}]},"text":"two business days from now","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[]},"text":"twobusiness days","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-23","name":null}]},"text":"three day later","today":"2026-10-20"}
@@ -1227,7 +1227,7 @@
 {"out":{"corrected":null,"days":[]},"text":"three working day ago","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-23","name":null}]},"text":"in three workdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-23","name":null}]},"text":"three workdays hence","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"three weekdays","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-23","name":"In 3 weekdays"}]},"text":"three weekdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-23","name":null}]},"text":"three business days from now","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[]},"text":"threebusiness days","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-30","name":null}]},"text":"10 day later","today":"2026-10-20"}
@@ -1255,9 +1255,9 @@
 {"out":{"corrected":null,"days":[]},"text":"10 working day ago","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-03","name":null}]},"text":"in 10 workdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-03","name":null}]},"text":"10 workdays hence","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"10 weekdays","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-03","name":"In 10 weekdays"}]},"text":"10 weekdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-03","name":null}]},"text":"10 business days from now","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"10business days","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-03","name":"In 10 working days"}]},"text":"10business days","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-10","name":null}]},"text":"twenty one day later","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[]},"text":"twenty one days ago","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-10","name":"In 21 days"}]},"text":"in twenty one d","today":"2026-10-20"}
@@ -1283,7 +1283,7 @@
 {"out":{"corrected":null,"days":[]},"text":"twenty one working day ago","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-18","name":null}]},"text":"in twenty one workdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-18","name":null}]},"text":"twenty one workdays hence","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"twenty one weekdays","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-18","name":"In 21 weekdays"}]},"text":"twenty one weekdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-18","name":null}]},"text":"twenty one business days from now","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[]},"text":"twenty onebusiness days","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-22","name":null}]},"text":"a couple of day later","today":"2026-10-20"}
@@ -1311,7 +1311,7 @@
 {"out":{"corrected":null,"days":[]},"text":"a couple of working day ago","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-22","name":null}]},"text":"in a couple of workdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-22","name":null}]},"text":"a couple of workdays hence","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"a couple of weekdays","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-22","name":"In 2 weekdays"}]},"text":"a couple of weekdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-22","name":null}]},"text":"a couple of business days from now","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[]},"text":"a couple ofbusiness days","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2027-01-28","name":null}]},"text":"100 day later","today":"2026-10-20"}
@@ -1339,9 +1339,9 @@
 {"out":{"corrected":null,"days":[]},"text":"100 working day ago","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2027-03-12","name":null}]},"text":"in 100 workdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2027-03-12","name":null}]},"text":"100 workdays hence","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"100 weekdays","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2027-03-09","name":"In 100 weekdays"}]},"text":"100 weekdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2027-03-12","name":null}]},"text":"100 business days from now","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"100business days","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2027-03-12","name":"In 100 working days"}]},"text":"100business days","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-20","name":"Today"}]},"text":"0 day later","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-20","name":"Today"}]},"text":"0 days ago","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-20","name":"Today"}]},"text":"in 0 d","today":"2026-10-20"}
@@ -1367,9 +1367,9 @@
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-20","name":"Today"}]},"text":"0 working day ago","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-20","name":"Today"}]},"text":"in 0 workdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-20","name":"Today"}]},"text":"0 workdays hence","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"0 weekdays","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-20","name":"In 0 weekdays"}]},"text":"0 weekdays","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-20","name":"Today"}]},"text":"0 business days from now","today":"2026-10-20"}
-{"out":{"corrected":null,"days":[]},"text":"0business days","today":"2026-10-20"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-20","name":"In 0 working days"}]},"text":"0business days","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-12-01","name":null}]},"text":"a days after the last working day of november","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-10-24","name":null}]},"text":"a week before the end of the month","today":"2026-10-20"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-12-07","name":null}]},"text":"a weeks from the last working day of november","today":"2026-10-20"}
@@ -1591,15 +1591,15 @@
 {"out":{"corrected":null,"days":[]},"text":"the last working day o","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-30","name":null}]},"text":"the last working day of nov","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-30","name":null}]},"text":"the last working day of novembe","today":"2026-11-15"}
-{"out":{"corrected":null,"days":[]},"text":"3 wor","today":"2026-11-15"}
-{"out":{"corrected":null,"days":[]},"text":"3 working","today":"2026-11-15"}
-{"out":{"corrected":null,"days":[]},"text":"3 working days","today":"2026-11-15"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-18","name":"In 3 working days"}]},"text":"3 wor","today":"2026-11-15"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-18","name":"In 3 working days"}]},"text":"3 working","today":"2026-11-15"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-18","name":"In 3 working days"}]},"text":"3 working days","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[]},"text":"3 working days befo","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-12-22","name":null}]},"text":"3 working days before ch","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-12-22","name":null}]},"text":"3 working days before christ","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[]},"text":"a f","today":"2026-11-15"}
-{"out":{"corrected":null,"days":[]},"text":"a fortn","today":"2026-11-15"}
-{"out":{"corrected":null,"days":[]},"text":"a fortnight","today":"2026-11-15"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-29","name":"In 2 weeks"}]},"text":"a fortn","today":"2026-11-15"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-29","name":"In 2 weeks"}]},"text":"a fortnight","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[]},"text":"a fortnight afte","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[]},"text":"a fortnight after nex","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-12-04","name":null}]},"text":"a fortnight after next fri","today":"2026-11-15"}
@@ -1804,21 +1804,21 @@
 {"out":{"corrected":"months","days":[]},"text":"amonths","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2027-11-15","name":null}]},"text":"a years hence","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-16","name":null}]},"text":"a working days later","today":"2026-11-15"}
-{"out":{"corrected":null,"days":[]},"text":"a weekdays","today":"2026-11-15"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-16","name":"In 1 weekday"}]},"text":"a weekdays","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[]},"text":"1 days ago","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-22","name":null}]},"text":"1 weeks from now","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-29","name":null}]},"text":"in 1 fortnight","today":"2026-11-15"}
 {"out":{"corrected":"months","days":[{"about":null,"day":"2026-12-15","name":"In 1 month"}]},"text":"1months","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2027-11-15","name":null}]},"text":"1 years hence","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-16","name":null}]},"text":"1 working days later","today":"2026-11-15"}
-{"out":{"corrected":null,"days":[]},"text":"1 weekdays","today":"2026-11-15"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-16","name":"In 1 weekday"}]},"text":"1 weekdays","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-17","name":"In 2 days"}]},"text":"in 2 d","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-29","name":null}]},"text":"2 w later","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2027-01-15","name":"In 2 months"}]},"text":"2 month","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[]},"text":"2 year ago","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2028-11-15","name":null}]},"text":"2 yr from now","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-17","name":null}]},"text":"in 2 workdays","today":"2026-11-15"}
-{"out":{"corrected":null,"days":[]},"text":"2business days","today":"2026-11-15"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-17","name":"In 2 working days"}]},"text":"2business days","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-17","name":null}]},"text":"two d hence","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-29","name":null}]},"text":"two w later","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2027-01-15","name":"In 2 months"}]},"text":"two month","today":"2026-11-15"}
@@ -1839,7 +1839,7 @@
 {"out":{"corrected":null,"days":[]},"text":"10 year ago","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2036-11-15","name":null}]},"text":"10 yr from now","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-27","name":null}]},"text":"in 10 workdays","today":"2026-11-15"}
-{"out":{"corrected":null,"days":[]},"text":"10business days","today":"2026-11-15"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-27","name":"In 10 working days"}]},"text":"10business days","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-12-06","name":null}]},"text":"twenty one d hence","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2027-04-11","name":null}]},"text":"twenty one w later","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2028-08-15","name":"In 21 months"}]},"text":"twenty one month","today":"2026-11-15"}
@@ -1860,14 +1860,14 @@
 {"out":{"corrected":null,"days":[]},"text":"100 year ago","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2126-11-15","name":null}]},"text":"100 yr from now","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2027-04-09","name":null}]},"text":"in 100 workdays","today":"2026-11-15"}
-{"out":{"corrected":null,"days":[]},"text":"100business days","today":"2026-11-15"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2027-04-09","name":"In 100 working days"}]},"text":"100business days","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-15","name":"Today"}]},"text":"0 d hence","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-15","name":"Today"}]},"text":"0 w later","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-15","name":"Today"}]},"text":"0 month","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-15","name":"Today"}]},"text":"0 year ago","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-15","name":"Today"}]},"text":"0 yr from now","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-15","name":"Today"}]},"text":"in 0 workdays","today":"2026-11-15"}
-{"out":{"corrected":null,"days":[]},"text":"0business days","today":"2026-11-15"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-11-15","name":"In 0 working days"}]},"text":"0business days","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-12-07","name":null}]},"text":"a wk after the end of the month","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[]},"text":"a y before the end of the month","today":"2026-11-15"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2026-12-01","name":null}]},"text":"a business days from the end of the month","today":"2026-11-15"}
@@ -1943,3 +1943,16 @@
 {"out":{"corrected":null,"days":[]},"text":"christmas 2","today":"2026-11-16"}
 {"out":{"corrected":null,"days":[{"about":null,"day":"2027-03-28","name":null}]},"text":"easter 27","today":"2026-11-16"}
 {"out":{"corrected":null,"days":[]},"text":"boxing day 2","today":"2026-11-16"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-12-31","name":null}]},"text":"eom","today":"2026-12-25"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-12-31","name":null}]},"text":"eoy","today":"2026-12-25"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2027-01-08","name":"In 2 weeks"}]},"text":"2 wks","today":"2026-12-25"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2027-03-25","name":"In 3 months"}]},"text":"3 mths","today":"2026-12-25"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2027-01-08","name":"In 2 weeks"}]},"text":"fortnight","today":"2026-12-25"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2027-01-08","name":"In 2 weeks"}]},"text":"a fortnight","today":"2026-12-25"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2027-01-08","name":"In 2 weeks"}]},"text":"in a fortnight","today":"2026-12-25"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2027-01-08","name":"In 2 weeks"}]},"text":"fort","today":"2026-12-25"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-12-31","name":"In 3 working days"}]},"text":"3 working days","today":"2026-12-25"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2026-12-30","name":"In 2 working days"}]},"text":"two business days","today":"2026-12-25"}
+{"out":{"corrected":null,"days":[]},"text":"2 working days ago","today":"2026-12-25"}
+{"out":{"corrected":null,"days":[{"about":null,"day":"2027-01-02","name":null}]},"text":"tomorrow week","today":"2026-12-25"}
+{"out":{"corrected":"two friday from now","days":[{"about":null,"day":"2027-01-08","name":null}]},"text":"two fridays from now","today":"2026-12-25"}

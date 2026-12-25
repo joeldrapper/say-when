@@ -7,7 +7,19 @@ use say_when::{
     Reader, Time, WordRole, read_clock,
 };
 
-const WORDS: [&str; 68] = [
+const WORDS: [&str; 80] = [
+    "eom",
+    "morning",
+    "evenings",
+    "sat",
+    "till",
+    "late",
+    "from",
+    "now",
+    "fortnight",
+    "9.30",
+    "1500",
+    "mwf",
     "the",
     "of",
     "in",
@@ -177,6 +189,7 @@ fn nothing_typed_panics_or_leaves_the_calendar() {
         }
         let context = EventContext {
             mentions: vec![Mention::new("#Priya", "Priya")],
+            now: Time::new(23, 30),
             ..EventContext::new(today, Time::MIDNIGHT)
         };
         let event = reader.event(&text, &context);
@@ -191,7 +204,8 @@ fn nothing_typed_panics_or_leaves_the_calendar() {
             }
         };
         pieces(&event.words);
-        if let Some(when) = reader.when(&text, today) {
+        let soon = reader.when_from(&text, today, Time::new(23, 30).unwrap());
+        for when in reader.when(&text, today).into_iter().chain(soon) {
             assert!(when.start_day <= when.end_day, "{text:?}: {when:?}");
             assert!(when.words.iter().all(|word| word.role != WordRole::Title), "{text:?}");
             pieces(&when.words);

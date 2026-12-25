@@ -30,6 +30,9 @@ added.
 A search case with an `about` is read by `Reader::about` of it, so "his
 birthday" is whoever it names.
 
+A case with a `now` is read with that as the time it is, so "in 2 hours"
+is a time: `Reader::when_from`, and an event's `now`.
+
 They're plain JSON, so a program that reaches the library some other way,
 through WebAssembly or another language's bindings, can run the same files
 and agree with it on every case.

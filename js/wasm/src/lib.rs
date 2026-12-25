@@ -154,6 +154,7 @@ fn context(asked: Asked) -> Result<EventContext> {
     if let Some(day) = asked.maybe_day("fallback_day")? {
         context.fallback_day = day;
     }
+    context.now = asked.maybe_time("now")?;
     if asked.said("default_length").is_some() {
         context.default_length = asked.number("default_length")?;
     }
@@ -308,7 +309,13 @@ impl Readers {
                 let context = context(asked.of("context")?)?;
                 answer(self.reader(asked)?.event(text()?, &context))
             }
-            "when" => answer(self.reader(asked)?.when(text()?, today()?)),
+            "when" => {
+                let reader = self.reader(asked)?;
+                answer(match asked.maybe_time("now")? {
+                    Some(now) => reader.when_from(text()?, today()?, now),
+                    None => reader.when(text()?, today()?),
+                })
+            }
             "label" => {
                 let (_, locale) = self.get(asked)?;
                 answer(locale.label(asked.day("day")?, today()?))

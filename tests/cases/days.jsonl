@@ -16343,3 +16343,17 @@
 {"out":{"days":[],"span":null},"text":"christmas 28 to new year's day 29","today":"2026-11-16"}
 {"out":{"days":[],"span":null},"text":"christmas 2","today":"2026-11-16"}
 {"out":{"days":[{"about":null,"day":"2026-12-25","how":"Christmas Day"}],"span":null},"text":"chris","today":"2026-11-16"}
+{"out":{"days":[{"about":null,"day":"2026-12-24","how":"the last working day of the week of Mon 21 Dec"},{"about":null,"day":"2026-12-27","how":"the end of the week of Mon 21 Dec"}],"span":null},"text":"eow","today":"2026-12-25"}
+{"out":{"days":[{"about":null,"day":"2026-12-31","how":"the end of December 2026"}],"span":null},"text":"eom","today":"2026-12-25"}
+{"out":{"days":[{"about":null,"day":"2026-12-31","how":"the end of 2026"}],"span":null},"text":"eoy","today":"2026-12-25"}
+{"out":{"days":[{"about":null,"day":"2027-01-14","how":"2 weeks after Thu 31 Dec, the end of 2026"}],"span":null},"text":"2 weeks after eoy","today":"2026-12-25"}
+{"out":{"days":[{"about":null,"day":"2027-01-02","how":"1 week after Sat 26 Dec"}],"span":null},"text":"tomorrow week","today":"2026-12-25"}
+{"out":{"days":[{"about":null,"day":"2027-01-01","how":"1 week after Fri 25 Dec"}],"span":null},"text":"today week","today":"2026-12-25"}
+{"out":{"days":[{"about":null,"day":"2027-01-09","how":"2 weeks after Sat 26 Dec"}],"span":null},"text":"tomorrow fortnight","today":"2026-12-25"}
+{"out":{"days":[],"span":null},"text":"tom week","today":"2026-12-25"}
+{"out":{"days":[{"about":null,"day":"2027-01-08","how":null}],"span":null},"text":"two fridays from now","today":"2026-12-25"}
+{"out":{"days":[{"about":null,"day":"2027-01-11","how":null}],"span":null},"text":"3 mondays away","today":"2026-12-25"}
+{"out":{"days":[],"span":null},"text":"one friday from now","today":"2026-12-25"}
+{"out":{"days":[{"about":null,"day":"2027-03-25","how":"3 months after Fri 25 Dec"}],"span":null},"text":"3 mths from now","today":"2026-12-25"}
+{"out":{"days":[],"span":null},"text":"9/dec","today":"2026-12-25"}
+{"out":{"days":[],"span":null},"text":"mon/tue","today":"2026-12-25"}

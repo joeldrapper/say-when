@@ -65,6 +65,16 @@ const ORDINAL_ONES: [&str; 19] = [
 /// Words that can always be left out.
 const FILLER: [&str; 5] = ["the", "of", "time", "times", "on"];
 
+/// What "eow", "eom" and "eoy" are the end of.
+pub(crate) fn end_of(word: &str) -> Option<&'static str> {
+    match word {
+        "eow" => Some("week"),
+        "eom" => Some("month"),
+        "eoy" => Some("year"),
+        _ => None,
+    }
+}
+
 fn position(list: &[&str], word: &str) -> Option<u64> {
     list.iter().position(|each| *each == word).map(|index| index as u64)
 }
@@ -126,6 +136,8 @@ fn spaced(text: &str) -> String {
         match c {
             '\'' | '’' if lower.get(at + 1) == Some(&'s') && !word(at + 2) => at += 1,
             '\'' | '’' | ',' => out.push(' '),
+            // "tue/thu", but not "9/12".
+            '/' if at > 0 && lower[at - 1].is_ascii_lowercase() && letter(at + 1) => out.push(' '),
             '+' => out.push_str(" + "),
             '-' if !(at > 0 && digit(at - 1) && digit(at + 1)) => out.push(' '),
             _ => {
@@ -168,6 +180,12 @@ pub(crate) fn tokens_of(pieces: &[&str]) -> Vec<(Token, usize)> {
         let next = words.get(at + 1).map(|(word, _)| *word);
         at += 1;
         if FILLER.contains(&word) {
+            continue;
+        }
+        // "eom", as it's cut short at work: the end of the month.
+        if let Some(period) = end_of(word) {
+            found.push((Token::Word("end".to_string()), piece));
+            found.push((Token::Word(period.to_string()), piece));
             continue;
         }
         let token = if matches!(word, "couple" | "pair") {

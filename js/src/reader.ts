@@ -225,6 +225,8 @@ export interface EventContext {
 	today: DayLike;
 	/** The time it's at if nothing says. */
 	fallbackTime: TimeLike;
+	/** The time it is now, which "in 2 hours" is counted from. Without it, that's left in the title. */
+	now?: TimeLike | undefined;
 	/** The day it's on if nothing says: today unless said. */
 	fallbackDay?: DayLike | undefined;
 	/** How long it lasts, in minutes, when it's at a time and nothing says for how long: an hour unless said. */
@@ -703,6 +705,7 @@ export class Reader {
 					context.fallbackDay === undefined
 						? null
 						: dayOf(context.fallbackDay, 'context.fallbackDay'),
+				now: context.now === undefined ? null : timeOf(context.now, 'context.now'),
 				default_length: context.defaultLength ?? null,
 				mentions: (context.mentions ?? []).map(({ written, said }) => ({ written, said }))
 			}
@@ -714,10 +717,15 @@ export class Reader {
 	 * When something is, typed with nothing else, like "tomorrow 2-4pm", "fri
 	 * 6pm to sun 5pm", "next week" or "3pm for an hour", read as an event's
 	 * sentence would be. `null` when anything typed isn't when, like "lunch
-	 * tomorrow", or it says nothing of when it starts.
+	 * tomorrow", or it says nothing of when it starts. Given the time it is
+	 * now, so long from it is read too, like "in 2 hours".
 	 */
-	when(text: string, today: DayLike): WhenReading | null {
-		const said = this.#ask('when', { text, today: dayOf(today, 'today') }) as SaidWhen | null;
+	when(text: string, today: DayLike, now?: TimeLike): WhenReading | null {
+		const said = this.#ask('when', {
+			text,
+			today: dayOf(today, 'today'),
+			now: now === undefined ? null : timeOf(now, 'now')
+		}) as SaidWhen | null;
 		return said && readWhen(text, said);
 	}
 
