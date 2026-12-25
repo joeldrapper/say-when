@@ -135,6 +135,10 @@ fn an_event_is_on_the_day_theyll_wake_up_to() {
         assert_eq!((read.start_day, read.start_time), (day(start), Some(time)), "{text:?}");
         assert_eq!(read.others, other.map(day).into_iter().collect::<Vec<_>>(), "{text:?}");
     }
+    // "At midnight" is as that day ends, or the calendar's, or as it starts.
+    let read = up_on(FRIDAY).event("Fireworks tomorrow at midnight", &context);
+    assert_eq!((read.start_day, read.start_time), (day("2026-12-26"), Some(at(0, 0))));
+    assert_eq!(read.others, [day("2026-12-27"), today]);
     // And so is one from a time to another.
     let saturday = "2026-12-26";
     for (text, start, from, end, to) in [
@@ -150,8 +154,14 @@ fn an_event_is_on_the_day_theyll_wake_up_to() {
     }
     // A week goes on with its first day.
     context.today = day(MONDAY);
-    let read = up_on(MONDAY).event("Work next week at 1am", &context);
-    assert_eq!((read.start_day, read.end_day), (day("2027-01-04"), day("2027-01-10")));
+    for text in ["Work next week at 1am", "Work all next week at 1am"] {
+        let read = up_on(MONDAY).event(text, &context);
+        assert_eq!((read.start_day, read.end_day), (day("2027-01-04"), day("2027-01-10")));
+    }
+    // And a month ends when it does.
+    let first = "2027-02-01";
+    let read = up_on(first).when("next month at 1am", day(first)).expect("a month");
+    assert_eq!((read.start_day, read.end_day), (day("2027-03-01"), day("2027-03-31")));
     context.today = today;
     let read = up_on(FRIDAY).event("Run every day from tomorrow at 7", &context);
     assert_eq!(read.start_day, today);
