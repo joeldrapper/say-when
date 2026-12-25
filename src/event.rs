@@ -1471,9 +1471,9 @@ impl Sentence<'_> {
             let metres = short_metres(self.plain(end - 1).unwrap_or_default())
                 && !self.words[end - 1].text.ends_with([':', ','])
                 && self.free(end)
-                && self
-                    .plain(end)
-                    .is_some_and(|word| !JOINERS.contains(&word) && !DAY_WORDS.contains(&word));
+                && self.plain(end).is_some_and(|word| {
+                    !JOINERS.iter().chain(&DAY_WORDS).chain(&UNTIL).any(|each| *each == word)
+                });
             if metres || !(led || from_now) || !(index..end).all(|at| self.free(at)) {
                 continue;
             }
