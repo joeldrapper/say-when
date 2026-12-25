@@ -148,6 +148,11 @@ fn an_event_is_on_the_day_theyll_wake_up_to() {
         assert_eq!((read.start_day, read.start_time), (day(start), Some(at(from, 0))), "{text:?}");
         assert_eq!((read.end_day, read.end_time), (day(end), Some(at(to, 0))), "{text:?}");
     }
+    // A week goes on with its first day.
+    context.today = day(MONDAY);
+    let read = up_on(MONDAY).event("Work next week at 1am", &context);
+    assert_eq!((read.start_day, read.end_day), (day("2027-01-04"), day("2027-01-10")));
+    context.today = today;
     let read = up_on(FRIDAY).event("Run every day from tomorrow at 7", &context);
     assert_eq!(read.start_day, today);
     // A range's other end is counted from its first.

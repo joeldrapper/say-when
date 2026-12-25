@@ -2623,6 +2623,8 @@ fn hear(reader: &Reader, text: &str, context: &EventContext, event: bool) -> Opt
         .or(given)
         .unwrap_or(context.fallback_day);
     let mut others = day.as_ref().map(|(_, _, others)| others.clone()).unwrap_or_default();
+    // A week said that way goes on with its first day.
+    let mut later = 0;
     if !midnight
         && repeated.is_none()
         && let Some((Some(start), ..)) = time
@@ -2630,6 +2632,7 @@ fn hear(reader: &Reader, text: &str, context: &EventContext, event: bool) -> Opt
     {
         others.retain(|other| *other != next);
         others.insert(0, start_day);
+        later = start_day.days_until(next);
         start_day = next;
     }
     // "at midnight" is as the day ends.
@@ -2650,7 +2653,7 @@ fn hear(reader: &Reader, text: &str, context: &EventContext, event: bool) -> Opt
         _ => 0,
     };
     let last_day = said_last
-        .and_then(|last| last.add_days(moved + i64::from(midnight)))
+        .and_then(|last| last.add_days(moved + later + i64::from(midnight)))
         .filter(|last| *last >= start_day);
 
     // A meal in its title, when it's not said when it is, or how long.
