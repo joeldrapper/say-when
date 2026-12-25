@@ -230,13 +230,21 @@ impl RepeatParser<'_> {
 
     /// Several days of the week: "mon wed and fri", "tue, thu".
     fn weekday_list(&self, at: usize) -> Vec<Weekdays> {
+        self.weekdays_up_to(at, WEEKDAY_WORDS.len())
+    }
+
+    /// Up to so many of them, as there are only seven to say.
+    fn weekdays_up_to(&self, at: usize, most: usize) -> Vec<Weekdays> {
+        if most == 0 {
+            return Vec::new();
+        }
         let mut found = Vec::new();
         for first in self.weekdays(at) {
             found.push(first.clone());
             // Not "weekdays and weekends".
             let [only] = first.days[..] else { continue };
             let next = if self.is(first.at, &["and", "&"]) { first.at + 1 } else { first.at };
-            for more in self.weekday_list(next) {
+            for more in self.weekdays_up_to(next, most - 1) {
                 if !more.working
                     && !more.days.contains(&only)
                     && (more.days.len() == 1 || more.at > next + 1)
@@ -363,12 +371,20 @@ impl RepeatParser<'_> {
 
     /// "the 1st and 15th", "15th", "the last day".
     fn dates(&self, at: usize) -> Vec<(Vec<i32>, usize)> {
+        self.dates_up_to(at, 31)
+    }
+
+    /// Up to so many of them, as a month has no more.
+    fn dates_up_to(&self, at: usize, most: usize) -> Vec<(Vec<i32>, usize)> {
         let mut found = Vec::new();
+        if most == 0 {
+            return found;
+        }
         if let Some(Token::Ordinal(n @ 1..=31)) = self.parser.tokens.get(at) {
             let n = *n as i32;
             found.push((vec![n], at + 1));
             let next = if self.is(at + 1, &["and", "&"]) { at + 2 } else { at + 1 };
-            for (more, end) in self.dates(next) {
+            for (more, end) in self.dates_up_to(next, most - 1) {
                 found.push(([&[n][..], &more].concat(), end));
             }
         }

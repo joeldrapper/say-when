@@ -221,3 +221,14 @@ fn nothing_typed_panics_or_leaves_the_calendar() {
         reader.corrected(&text, &[]);
     }
 }
+
+/// A long list of days or dates has only so many that are different, so
+/// it's no deeper to read than that.
+#[test]
+fn a_long_list_of_days_ends() {
+    let reader = Reader::new(Options::default());
+    let today = Day::new(2026, 12, 25).unwrap();
+    for list in ["mon/".repeat(20_000), "1st ".repeat(20_000)] {
+        reader.repeats(&list, today, today);
+    }
+}
