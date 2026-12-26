@@ -202,7 +202,8 @@ impl Working {
         Weekday::ALL.into_iter().filter(|weekday| self.week[*weekday as usize]).collect()
     }
 
-    fn off(&self, day: Day) -> bool {
+    /// Whether it's a day off, like a bank holiday, whichever day of the week.
+    pub fn off(&self, day: Day) -> bool {
         self.days.binary_search_by_key(&day, |(day, ..)| *day).is_ok()
     }
 

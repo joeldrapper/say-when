@@ -6,7 +6,8 @@
 //! - on some weekdays: "every tue", "tuesdays", "mon wed and fri", "every
 //!   other thursday", "alternate fridays", "every sixth tuesday",
 //!   "weekdays", "weekends", "working days", "every day except sunday",
-//!   "weekdays but friday"
+//!   "weekdays but friday", "monday to thursday", "every day except bank
+//!   holidays"
 //! - on days of the month: "the 15th", "1st and 15th of every month", "the
 //!   last day of the month", "the 2nd tuesday", "the last working day"
 //! - on a day of the year: "every 9 dec", "yearly on mum's birthday",
@@ -200,6 +201,17 @@ impl RepeatParser<'_> {
         if self.is(at, &["weekend", "weekends"]) && text != "week" {
             add(&[Weekday::Saturday, Weekday::Sunday], false, at + 1);
         }
+        // "every week day", as two words.
+        if text == "week" {
+            match self.parser.word(at + 1) {
+                Some("day" | "days") => add(&WORKING, false, at + 2),
+                // Not "every week ends 5 jan", which is when it stops.
+                Some(word) if word == "end" || (word == "ends" && self.parser.last(at + 1)) => {
+                    add(&[Weekday::Saturday, Weekday::Sunday], false, at + 2);
+                }
+                _ => {}
+            }
+        }
         // The days the calendar works, which needn't be Monday to Friday.
         let working = self.context.calendar.working_week();
         if self.is(at, &["working", "work", "business"]) && self.is(at + 1, &["day", "days"]) {
@@ -228,9 +240,37 @@ impl RepeatParser<'_> {
         found
     }
 
-    /// Several days of the week: "mon wed and fri", "tue, thu".
+    /// Several days of the week: "mon wed and fri", "tue, thu", "monday to
+    /// thursday", "mon-thu and sat".
     fn weekday_list(&self, at: usize) -> Vec<Weekdays> {
         self.weekdays_up_to(at, WEEKDAY_WORDS.len())
+    }
+
+    /// From one day of the week to another, round the end of the week when
+    /// that's the way: "monday to thursday", "fri through mon".
+    fn weekday_range(&self, at: usize) -> Vec<Weekdays> {
+        let mut found = Vec::new();
+        for first in self.weekdays(at) {
+            let [from] = first.days[..] else { continue };
+            if !self.is(first.at, &["to", "through", "thru"]) {
+                continue;
+            }
+            for last in self.weekdays(first.at + 1) {
+                let [to] = last.days[..] else { continue };
+                let week = [&WORKING[..], &[Weekday::Saturday, Weekday::Sunday]].concat();
+                let mut days: Vec<Weekday> =
+                    week.iter().copied().cycle().skip_while(|day| *day != from).take(7).collect();
+                let Some(end) = days.iter().position(|day| *day == to).filter(|end| *end > 0)
+                else {
+                    continue;
+                };
+                days.truncate(end + 1);
+                // As a week has them, from Monday.
+                let days = week.into_iter().filter(|day| days.contains(day)).collect();
+                found.push(Weekdays { days, working: false, at: last.at });
+            }
+        }
+        found
     }
 
     /// Up to so many of them, as there are only seven to say.
@@ -239,17 +279,21 @@ impl RepeatParser<'_> {
             return Vec::new();
         }
         let mut found = Vec::new();
-        for first in self.weekdays(at) {
+        let ranges = self.weekday_range(at).into_iter().map(|range| (range, true));
+        let days = self.weekdays(at).into_iter().map(|days| (days, false));
+        for (first, range) in ranges.chain(days) {
             found.push(first.clone());
             // Not "weekdays and weekends".
-            let [only] = first.days[..] else { continue };
+            if first.days.len() > 1 && !range {
+                continue;
+            }
             let next = if self.is(first.at, &["and", "&"]) { first.at + 1 } else { first.at };
             for more in self.weekdays_up_to(next, most - 1) {
                 if !more.working
-                    && !more.days.contains(&only)
-                    && (more.days.len() == 1 || more.at > next + 1)
+                    && !more.days.iter().any(|day| first.days.contains(day))
+                    && (more.days.len() == 1 || more.at > next + 1 || next > first.at)
                 {
-                    let days = [&[only][..], &more.days].concat();
+                    let days = [&first.days[..], &more.days].concat();
                     found.push(Weekdays { days, working: false, at: more.at });
                 }
             }
@@ -257,33 +301,99 @@ impl RepeatParser<'_> {
         found
     }
 
-    /// Some days of the week, with any left out after them: "weekdays but
-    /// friday", "every day except weekends", "except for sat and sun". Each
-    /// with where it ends, and as they are when nothing's left out. Never
-    /// all of them, nor a day that wasn't there to leave out.
-    fn except(&self, days: Vec<Weekday>, at: usize) -> Vec<(Vec<Weekday>, usize)> {
-        let mut found = vec![(days.clone(), at)];
-        let from = if self.is(at, &["except", "excluding", "but", "bar", "not"]) {
-            let more = self.is(at, &["except", "but"]) && self.is(at + 1, &["for", "not"]);
-            if more { at + 2 } else { at + 1 }
-        } else if self.is(at, &["apart", "other"]) && self.is(at + 1, &["from", "than"]) {
-            at + 2
-        } else {
-            return found;
+    /// Where the words end that leave days out: "except", "but not", "apart
+    /// from", "except for", or `None` where there aren't any. Said twice
+    /// over they mean the same, as in "apart except".
+    fn leaves_out(&self, at: usize) -> Option<usize> {
+        let mut end = at;
+        let except = |at: usize| {
+            self.is(at, &["except", "excluding", "but", "bar", "not"]) || self.may_leave_out(at)
         };
+        while end < at + 4 {
+            let from = self.is(end + 1, &["from", "than"]);
+            end += if except(end) {
+                1
+            } else if self.is(end, &["apart", "aside", "other"]) && from {
+                2
+            } else if (self.is(end, &["apart", "aside"]) && except(end + 1))
+                || (end > at && self.is(end, &["for", "it"]))
+            {
+                1
+            } else if end == at && self.is(end, &["and"]) && self.is(end + 1, &["not"]) {
+                2
+            } else {
+                break;
+            };
+        }
+        (end > at).then_some(end)
+    }
+
+    /// Whether a word can leave days out but is said for much else, as in
+    /// "Every friday save the receipts": only as a whole word, and with the
+    /// days after it.
+    fn may_leave_out(&self, at: usize) -> bool {
+        const WORDS: [&str; 8] =
+            ["excepting", "barring", "without", "minus", "save", "skipping", "no", "unless"];
+        self.parser.word(at).is_some_and(|word| WORDS.contains(&word))
+    }
+
+    /// The days left out: "friday", "sat and sun", "weekends or fridays",
+    /// "bank holidays", with whether bank holidays are among them.
+    fn left_out(&self, at: usize) -> Vec<(Vec<Weekday>, bool, usize)> {
+        // Each list of days on from each before it, once for each set of
+        // days and where it ends, as a long list can be split many ways.
+        let mut found: Vec<(Vec<Weekday>, bool, usize)> = Vec::new();
+        let mut from = vec![(Vec::new(), false, at)];
+        while let Some((before, holidays, at)) = from.pop() {
+            let mut more: Vec<(Vec<Weekday>, bool, usize)> = self
+                .weekday_list(at)
+                .into_iter()
+                .filter(|out| !out.working)
+                .map(|out| (out.days, holidays, out.at))
+                .collect();
+            if self.is(at, &["bank", "public"]) && self.is(at + 1, &["holiday", "holidays"]) {
+                more.push((Vec::new(), true, at + 2));
+            }
+            for (days, holidays, end) in more {
+                let mut days = [&before[..], &days].concat();
+                days.sort_unstable_by_key(|day| *day as u8);
+                days.dedup();
+                let out = (days, holidays, end);
+                if found.contains(&out) {
+                    continue;
+                }
+                if self.is(end, &["and", "or", "nor", "&"]) {
+                    from.push((out.0.clone(), holidays, end + 1));
+                }
+                found.push(out);
+            }
+        }
+        found
+    }
+
+    /// Some days of the week, with any left out after them: "weekdays but
+    /// friday", "every day except weekends", "except for sat and sun",
+    /// "apart from bank holidays". Each with whether bank holidays are left
+    /// out and where it ends, and as they are when nothing's left out. Never
+    /// all of them, nor a day that wasn't there to leave out.
+    fn except(&self, days: Vec<Weekday>, at: usize) -> Vec<(Vec<Weekday>, bool, usize)> {
+        let mut found = vec![(days.clone(), false, at)];
+        let Some(from) = self.leaves_out(at) else { return found };
         // Nothing after it yet, as it's still being typed.
         if from >= self.parser.tokens.len() {
-            found.push((days, from));
+            if !(at..from).any(|at| self.may_leave_out(at)) {
+                found.push((days, false, from));
+            }
             return found;
         }
-        for out in self.weekday_list(from) {
-            if out.working || !out.days.iter().all(|day| days.contains(day)) {
+        for (out, holidays, end) in self.left_out(from) {
+            if !out.iter().all(|day| days.contains(day)) {
                 continue;
             }
             let left: Vec<Weekday> =
-                days.iter().copied().filter(|day| !out.days.contains(day)).collect();
+                days.iter().copied().filter(|day| !out.contains(day)).collect();
             if !left.is_empty() {
-                found.push((left, out.at));
+                found.push((left, holidays, end));
             }
         }
         found
@@ -548,10 +658,10 @@ impl RepeatParser<'_> {
                 if nth.is_some_and(|n| n > 2) && weekdays {
                     continue;
                 }
-                for (left, at) in self.except(days.days, days.at) {
+                for (left, holidays, at) in self.except(days.days, days.at) {
                     let rule = Rule {
                         by_day: left.into_iter().map(ByDay::every).collect(),
-                        skips_days_off: days.working,
+                        skips_days_off: days.working || holidays,
                         ..weekly.clone()
                     };
                     if monthly_first {
@@ -572,13 +682,14 @@ impl RepeatParser<'_> {
             // the week that are left.
             if unit == Frequency::Daily && n == 1 {
                 let week = [&WORKING[..], &[Weekday::Saturday, Weekday::Sunday]].concat();
-                for (days, at) in self.except(week.clone(), end) {
+                for (days, holidays, at) in self.except(week.clone(), end) {
                     // With nothing left out yet, as it's typed, every day.
                     let rule = if days == week {
-                        base.clone()
+                        Rule { skips_days_off: holidays, ..base.clone() }
                     } else {
                         Rule {
                             by_day: days.into_iter().map(ByDay::every).collect(),
+                            skips_days_off: holidays,
                             ..Rule::every(Frequency::Weekly)
                         }
                     };
@@ -598,12 +709,14 @@ impl RepeatParser<'_> {
                 Frequency::Daily => {}
                 Frequency::Weekly => {
                     for days in self.weekday_list(end) {
-                        let rule = Rule {
-                            by_day: days.days.iter().copied().map(ByDay::every).collect(),
-                            skips_days_off: days.working,
-                            ..base.clone()
-                        };
-                        found.push(schedule(rule, days.at));
+                        for (left, holidays, at) in self.except(days.days, days.at) {
+                            let rule = Rule {
+                                by_day: left.into_iter().map(ByDay::every).collect(),
+                                skips_days_off: days.working || holidays,
+                                ..base.clone()
+                            };
+                            found.push(schedule(rule, at));
+                        }
                     }
                 }
                 Frequency::Monthly => {
@@ -773,7 +886,8 @@ impl RepeatParser<'_> {
         }
         // "every saturday morning", "saturday mornings": which part of the
         // day is for a time to say.
-        let weekday = at > 0 && !self.weekdays(at - 1).is_empty();
+        let weekday =
+            (1..=at.min(2)).any(|back| self.weekdays(at - back).iter().any(|days| days.at == at));
         if weekday
             && self
                 .parser
@@ -938,6 +1052,8 @@ fn unit_word(word: &str, last: bool) -> bool {
 /// after "every" as the number it counts: "every fourth day" is "every four
 /// day", every four days. Only right before it, since "the" and "of" are
 /// left out too, and "every fifth of the month" is a day of each month.
+/// "everyday" is "every day", as is "every day of the week"; a dash from one
+/// day of the week to another is "to"; and brackets are left out.
 pub(crate) fn said(text: &str) -> String {
     let lower = text.trim_start().to_lowercase();
     let rest = ["repeats", "repeat"]
@@ -961,6 +1077,13 @@ pub(crate) fn said(text: &str) -> String {
         }
     }
     let plain = |at: usize| words.get(at).map(|(word, _)| word.as_str());
+    let weekday = |at: usize| {
+        plain(at).is_some_and(|word| {
+            let one = word.strip_suffix('s').unwrap_or(word);
+            weekday_alias(word).is_some()
+                || (one.len() >= 3 && WEEKDAY_WORDS.iter().any(|(name, _)| name.starts_with(one)))
+        })
+    };
     let spaced = |at: usize| words.get(at).is_some_and(|(_, between)| between.trim().is_empty());
     let mut out = String::with_capacity(rest.len());
     for (at, (word, between)) in words.iter().enumerate() {
@@ -986,14 +1109,20 @@ pub(crate) fn said(text: &str) -> String {
         };
         match word.as_str() {
             "time" | "times" => out.push('x'),
+            "everyday" => out.push_str("every day"),
             _ => match counted() {
                 Some(n) => out.push_str(&n),
                 None => out.push_str(word),
             },
         }
-        out.push_str(between);
+        let dash = matches!(between.trim(), "-" | "–" | "—");
+        if dash && weekday(at) && weekday(at + 1) {
+            out.push_str(" to ");
+        } else {
+            out.push_str(&between.replace(['(', ')'], " "));
+        }
     }
-    out
+    out.replace("every day of the week", "every day")
 }
 
 /// What a picker offers before anything's typed, from the day something
