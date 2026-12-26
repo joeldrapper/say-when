@@ -721,6 +721,18 @@ fn rota_times(word: &str) -> Option<(Clock, Clock)> {
     Some((clock_at(&[from], 0, true)?.0, clock_at(&[to], 0, true)?.0))
 }
 
+/// Whether what follows "until" is a day rather than a time, as in "until 5
+/// december", or a year something repeats until, as in "every sunday until
+/// 2027".
+fn day_at(plains: &[&str], at: usize) -> bool {
+    let Some(word) = plains.get(at) else { return false };
+    let dated = figures(word).is_some() && plains.get(at + 1).copied().is_some_and(is_month);
+    let year = all_figures(word, 4, 4)
+        && ["19", "20"].iter().any(|century| word.starts_with(century))
+        && (0..at).any(|from| says_repeat(&plains[from..]));
+    dated || year
+}
+
 type Times = (Option<Time>, Option<EndTime>, bool);
 
 /// When something ends: at a time, or at a bare hour that's the first
@@ -1264,7 +1276,7 @@ impl Sentence<'_> {
 
     /// The time it starts, and ends if that's said too: "at 1", "1pm",
     /// "2-4pm", "from 1 to 3", "1pm until 2:30", or only when it ends,
-    /// "until 4".
+    /// "until 4" or "until 5pm".
     fn times(&mut self, within: Option<Hours>) -> Option<Times> {
         // "till late" says no more than that it starts in the evening.
         let mut within = within;
@@ -1361,6 +1373,19 @@ impl Sentence<'_> {
                 if !lead && !ranged && self.named_by_time(at) {
                     continue;
                 }
+                // Nor any word of when it ends, as in "until 5pm" or "until
+                // quarter to five pm", but "Run through 5pm" is at 5.
+                let ends = !lead
+                    && (at.saturating_sub(6)..at).any(|from| {
+                        self.free(from)
+                            && UNTIL.contains(&plains[from])
+                            && !matches!(plains[from], "through" | "thru")
+                            && clock_at(&plains, from + 1, true)
+                                .is_some_and(|(_, size)| at <= from + size)
+                    });
+                if ends {
+                    continue;
+                }
                 let numbered = lead && !first.alone && !ranged && self.house_number(index, at);
                 let counts = if pass == Pass::Led {
                     first.alone || lead || ranged
@@ -1375,6 +1400,7 @@ impl Sentence<'_> {
                 let mut finish = None;
                 if self.free(end)
                     && matches!(joiner, "to" | "till" | "til" | "until" | "-" | "–" | "and")
+                    && !(UNTIL.contains(&joiner) && day_at(&plains, end + 1))
                     && let Some((second, size)) = clock_at(&plains, end + 1, true)
                     && (joiner != "and" || word == "between")
                 {
@@ -1383,14 +1409,21 @@ impl Sentence<'_> {
                     end += 1 + size;
                 }
                 self.take(if lead { index } else { at }, end, Role::Time);
+                // "at 3 in the office until 5".
+                if finish.is_none()
+                    && let Some(second) = self.until()
+                {
+                    start = range_start(first, second, within);
+                    finish = Some(EndTime::At(clock_time(second, Some(start), None)));
+                }
                 return Some((Some(start), finish, first.midnight && finish.is_none()));
             }
         }
-        self.until().map(|end| (None, Some(end), false))
+        self.until().map(|end| (None, Some(EndTime::After(end)), false))
     }
 
     /// Only when it ends: "until 4".
-    fn until(&mut self) -> Option<EndTime> {
+    fn until(&mut self) -> Option<Clock> {
         for index in 0..self.words.len() {
             if !self.free(index)
                 || !self.free(index + 1)
@@ -1398,9 +1431,13 @@ impl Sentence<'_> {
             {
                 continue;
             }
-            let Some((end, size)) = clock_at(&self.plains(), index + 1, true) else { continue };
+            let plains = self.plains();
+            let Some((end, size)) = clock_at(&plains, index + 1, true) else { continue };
+            if day_at(&plains, index + 1) {
+                continue;
+            }
             self.take(index, index + 1 + size, Role::Time);
-            return Some(EndTime::After(end));
+            return Some(end);
         }
         None
     }
@@ -2543,7 +2580,7 @@ fn hear_by(reader: &Reader, text: &str, context: &EventContext, event: bool) -> 
     let repeating = event && (0..plains.len()).any(|at| says_repeat(&plains[at..]));
     let ranged = if repeating || soon.is_some() { None } else { sentence.ranges() };
     let time = if let Some((_, time)) = soon {
-        Some((Some(time), sentence.until(), false))
+        Some((Some(time), sentence.until().map(EndTime::After), false))
     } else if ranged.is_some_and(|range| range.times.is_some()) {
         None
     } else {
@@ -2655,10 +2692,21 @@ fn hear_by(reader: &Reader, text: &str, context: &EventContext, event: bool) -> 
         Some(Length::Minutes(minutes)) => Some(minutes),
         _ => None,
     };
-    let usual = if time.is_some() || days_long.is_some() || last_day.is_some() || whole_day {
+    // Said only when it ends, as in "Dinner until 10", it starts when it
+    // usually would, unless that's after it ends. Only one that goes on into
+    // the night ends the next day.
+    let only_ends = time.and_then(|(start, end, _)| if start.is_none() { end } else { None });
+    let starts_before = |time: &Time| {
+        only_ends.is_none_or(|end| {
+            let end = end.after(*time);
+            end > *time || i64::from(end.minutes()) < 6 * 60
+        })
+    };
+    let starts_told = time.is_some() && only_ends.is_none();
+    let usual = if starts_told || days_long.is_some() || last_day.is_some() || whole_day {
         None
     } else {
-        meal_usual.map(|(time, _)| time).or(part.and_then(|part| part.time))
+        meal_usual.map(|(time, _)| time).or(part.and_then(|part| part.time)).filter(starts_before)
     };
     let range_times = ranged.and_then(|range| range.times);
     // Only when, it has to say when it starts, by a day or a time, and not
@@ -2674,7 +2722,8 @@ fn hear_by(reader: &Reader, text: &str, context: &EventContext, event: bool) -> 
         day: given.is_some() || repeated.is_some(),
         time: time.is_some() || range_times.is_some(),
         length: length.is_some() || last_day.is_some(),
-        meal: meal_named.filter(|_| usual.is_some()),
+        meal: meal_named
+            .filter(|_| usual.is_some() && (only_ends.is_none() || minutes_long.is_none())),
     };
     let repeat = repeated
         .clone()
@@ -2725,6 +2774,23 @@ fn hear_by(reader: &Reader, text: &str, context: &EventContext, event: bool) -> 
     let default_length = event.then_some(i64::from(context.default_length));
     let start_time = time.and_then(|(start, ..)| start).or(usual).or(fallback_time)?;
     let end = time.and_then(|(_, end, _)| end).map(|end| end.after(start_time));
+    // "For 2 hours until 5" is from 3. And "until noon", typed for 2 in the
+    // afternoon, is up to that day's noon, rather than all night and more.
+    let too_long = |end: Time| {
+        last_day.is_none()
+            && !starts_before(&start_time)
+            && i64::from(start_time.minutes()) - i64::from(end.minutes()) < 12 * 60
+    };
+    let ended = only_ends.and(end);
+    let long = minutes_long
+        .or(days_long.filter(|_| last_day.is_none()).map(|days| days * 24 * 60))
+        .or(default_length.filter(|_| ended.is_some_and(too_long)));
+    let start_time = match (only_ends, long, end) {
+        (Some(_), Some(minutes), Some(end)) => {
+            Time::from_minutes(i64::from(end.minutes()) - minutes)
+        }
+        _ => start_time,
+    };
     let meal_minutes = meal_usual.map(|(_, minutes)| minutes);
     // Over days, at the times said: "6-8 nov 9-5" is from 9 on the first
     // to 5 on the last. With only a start, it ends on the last day as long
