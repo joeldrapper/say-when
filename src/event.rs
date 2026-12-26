@@ -1751,7 +1751,9 @@ impl Sentence<'_> {
                 .plain(last + 1)
                 .is_some_and(|word| !JOINERS.contains(&word) && word != "with" && word != "and");
         // Cut short, it may be a name, as in "to Mon Ami".
-        let short = day.len() < 6 && text.starts_with(char::is_uppercase);
+        // But not where the first is written the same way, "Mon to Thu".
+        let capital = |at: usize| self.words[at].text.starts_with(char::is_uppercase);
+        let short = day.len() < 6 && capital(last) && !(to && last > 1 && capital(last - 2));
         text.contains(['\'', '’'])
             || (goes_on && (out || short || DAY_BY_TIME_WORDS.contains(&day)))
     }

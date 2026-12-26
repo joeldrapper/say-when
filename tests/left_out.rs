@@ -1,7 +1,7 @@
 //! Repeats with days left out, "every weekday except fridays", however
 //! that's said, and the days of the week from one to another.
 
-use say_when::{Day, EventContext, Options, Reader, Time};
+use say_when::{Calendar, Day, DayOff, EventContext, Options, Reader, Time};
 
 fn today() -> Day {
     Day::parse("2026-12-26").unwrap()
@@ -127,6 +127,8 @@ fn leaves_an_events_title_alone() {
         ("Every friday to Sunday's Kitchen", "To Sunday's Kitchen", "FR"),
         ("Every weekday save Friday's receipts", "Save Friday's receipts", "MO,TU,WE,TH,FR"),
         ("Every week day surgery", "Day surgery", "SA"),
+        ("Gym every Mon to Thu", "Gym", "MO,TU,WE,TH"),
+        ("Every Mon to Thu swim", "Swim", "MO,TU,WE,TH"),
         ("Every mon to thu swim", "Swim", "MO,TU,WE,TH"),
         ("Every monday to friday stand up", "Stand up", "MO,TU,WE,TH,FR"),
         ("Every weekday, no fridays: stretch", "", "MO,TU,WE,TH"),
@@ -144,4 +146,31 @@ fn reads_a_long_list_of_days_quickly() {
     let days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
     let list: Vec<&str> = days.iter().copied().cycle().take(200).collect();
     assert_eq!(rule(&format!("every day except {} x", list.join(" and "))), "");
+}
+
+#[test]
+fn a_weekend_is_not_a_bank_holiday() {
+    let off = |day: &str, name: &str| DayOff::new(Day::parse(day).unwrap(), Some(name));
+    let calendar = Calendar {
+        days_off: vec![off("2027-01-01", "New Year"), off("2027-01-03", "A Sunday off")],
+        ..Calendar::default()
+    };
+    let reader = Reader::new(Options::default()).with_calendar(calendar);
+    let next = |text: &str, from: &str| {
+        let from = Day::parse(from).unwrap();
+        let readings = reader.repeats(text, from, from);
+        readings[0].next.iter().map(ToString::to_string).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        next("every day except bank holidays", "2026-12-31"),
+        ["2026-12-31", "2027-01-02", "2027-01-04", "2027-01-05"]
+    );
+    assert_eq!(
+        next("every weekend except bank holidays", "2027-01-01"),
+        ["2027-01-02", "2027-01-09", "2027-01-10", "2027-01-16"]
+    );
+    assert_eq!(
+        next("every working day", "2026-12-31"),
+        ["2026-12-31", "2027-01-04", "2027-01-05", "2027-01-06"]
+    );
 }

@@ -338,8 +338,11 @@ impl Rule {
         !(self.by_set_pos.is_some() && (self.by_day.is_empty() || nths))
     }
 
+    /// Whether a day the rule lands on counts: not a day off, for one that
+    /// skips them. A weekend isn't one, as the rule says its own days of the
+    /// week: "every day except bank holidays" has Saturdays.
     fn counts(&self, day: Day, calendar: &Working) -> bool {
-        !self.skips_days_off || calendar.is_working_day(day)
+        !self.skips_days_off || !calendar.off(day)
     }
 
     /// The days of a month a monthly or yearly rule is on, in order.
