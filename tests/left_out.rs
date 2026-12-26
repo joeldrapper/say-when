@@ -137,6 +137,7 @@ fn leaves_an_events_title_alone() {
         ("Every week day surgery", "Day surgery", "SA"),
         ("Gym every Mon to Thu", "Gym", "MO,TU,WE,TH"),
         ("Every Mon to Thu swim", "Swim", "MO,TU,WE,TH"),
+        ("Gym every weekday without friday stretch", "Gym stretch", "MO,TU,WE,TH"),
         ("Every mon to thu swim", "Swim", "MO,TU,WE,TH"),
         ("Every monday to friday stand up", "Stand up", "MO,TU,WE,TH,FR"),
         ("Every weekday, no fridays: stretch", "", "MO,TU,WE,TH"),
@@ -146,6 +147,7 @@ fn leaves_an_events_title_alone() {
         assert!(title.is_empty() || read == title, "{text}: {read}");
     }
     assert_eq!(event("Gym every day without sat nav").1, "FREQ=DAILY");
+    assert_eq!(event("Gym every day save wed photos").1, "FREQ=DAILY");
     assert_eq!(event("Every friday save the receipts").0, "Save the receipts");
 }
 
@@ -181,4 +183,24 @@ fn a_weekend_is_not_a_bank_holiday() {
         next("every working day", "2026-12-31"),
         ["2026-12-31", "2027-01-04", "2027-01-05", "2027-01-06"]
     );
+}
+
+#[test]
+fn says_that_bank_holidays_are_left_out() {
+    let reader = Reader::new(Options::default());
+    for (text, said) in [
+        ("every friday except bank holidays", "Every Friday but bank holidays"),
+        ("every weekend except bank holidays", "Every weekend but bank holidays"),
+        ("every weekday except bank holidays", "Every working day"),
+        (
+            "every working day except fridays",
+            "Every Monday, Tuesday, Wednesday and Thursday but bank holidays",
+        ),
+        ("every other friday except bank holidays", "Every 2 weeks on Friday but bank holidays"),
+    ] {
+        let reading = &reader.repeats(text, today(), today())[0];
+        assert_eq!(reading.how, said, "{text}");
+        // And it's read back as the same.
+        assert_eq!(rule(said), reading.repeat.rule.to_string(), "{said}");
+    }
 }

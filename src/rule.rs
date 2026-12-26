@@ -806,11 +806,17 @@ impl Rule {
                 let kind = self.kind_of(weekdays, working);
                 let names =
                     list(weekdays.iter().map(|each| each.weekday.name().to_string()).collect());
-                match (self.interval_or_one(), kind) {
+                let said = match (self.interval_or_one(), kind) {
                     (1, Some(kind)) => format!("Every {kind}"),
                     (1, None) => format!("Every {names}"),
                     (interval, Some(kind)) => format!("Every {interval} weeks, on {kind}s"),
                     (_, None) => format!("{every} weeks on {names}"),
+                };
+                // Working days say so themselves.
+                if self.skips_days_off && kind != Some("working day") {
+                    format!("{said} but bank holidays")
+                } else {
+                    said
                 }
             }
             Frequency::Monthly => {

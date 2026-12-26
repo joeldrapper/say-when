@@ -1754,8 +1754,10 @@ impl Sentence<'_> {
         // But not where the first is written the same way, "Mon to Thu".
         let capital = |at: usize| self.words[at].text.starts_with(char::is_uppercase);
         let short = day.len() < 6 && capital(last) && !(to && last > 1 && capital(last - 2));
+        // "Save" is hardly ever said to leave a day out.
+        let save = (start..last).any(|at| self.plain(at) == Some("save"));
         text.contains(['\'', '’'])
-            || (goes_on && (out || short || DAY_BY_TIME_WORDS.contains(&day)))
+            || (goes_on && (save || short || DAY_BY_TIME_WORDS.contains(&day)))
     }
 
     /// How some words say it repeats, from a day: on a schedule, and not
