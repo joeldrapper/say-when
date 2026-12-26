@@ -2434,6 +2434,8 @@ struct Heard {
     /// Whether every word was read as something, leaving nothing for a
     /// title.
     all_read: bool,
+    /// Whether it's "at midnight", as the day before ends.
+    midnight: bool,
 }
 
 /// Reads an event's sentence.
@@ -2476,11 +2478,34 @@ pub(crate) fn when(
     })
 }
 
+/// Reads a sentence as [`hear_by`] does, for someone still up after
+/// midnight too, whose "tomorrow at 1am" is the night to come and not the
+/// one it still is. That's the calendar's tomorrow, so then all of it is
+/// read by the calendar, and so is anything else that would be in the
+/// night it still is, like "friday at 1am", said on Friday, which is a
+/// week on. The day it'd have been is still among what else it could be.
+fn hear(reader: &Reader, text: &str, context: &EventContext, event: bool) -> Option<Heard> {
+    let heard = hear_by(reader, text, context, event)?;
+    let Some((calendar, until)) = reader.by_calendar(context.today) else { return Some(heard) };
+    // "Tomorrow at midnight" is the end of the day they'll wake up to.
+    let early = heard.start_time.is_some_and(|start| start < until) && !heard.midnight;
+    if !early || heard.repeat.is_some() {
+        return Some(heard);
+    }
+    let Some(mut other) = hear_by(&calendar, text, context, event) else { return Some(heard) };
+    let later = heard.start_day.days_until(other.start_day);
+    if later == 1 || (later > 1 && heard.start_day == context.today) {
+        other.others.insert(0, heard.start_day);
+        return Some(other);
+    }
+    Some(heard)
+}
+
 /// Reads a sentence, as an event's, with everything else it says, or only
 /// for when it is: then nothing falls back on what the context says when
 /// nothing does, and with a time but nothing to say when it starts it's
 /// `None`.
-fn hear(reader: &Reader, text: &str, context: &EventContext, event: bool) -> Option<Heard> {
+fn hear_by(reader: &Reader, text: &str, context: &EventContext, event: bool) -> Option<Heard> {
     let today = context.today;
     let words = text
         .split_whitespace()
@@ -2595,6 +2620,7 @@ fn hear(reader: &Reader, text: &str, context: &EventContext, event: bool) -> Opt
     let mut others = day.as_ref().map(|(_, _, others)| others.clone()).unwrap_or_default();
     // "at midnight" is as the day ends.
     if midnight && let Some(next) = start_day.add_days(1) {
+        others = others.iter().filter_map(|other| other.add_days(1)).collect();
         others.push(start_day);
         start_day = next;
     }
@@ -2661,6 +2687,7 @@ fn hear(reader: &Reader, text: &str, context: &EventContext, event: bool) -> Opt
     let all_read =
         !sentence.words.is_empty() && sentence.words.iter().all(|word| word.role != Role::Title);
     let shared = |end_day, start_time, end_time| Heard {
+        midnight,
         title: title.clone(),
         mentioned: mentioned.clone(),
         start_day,

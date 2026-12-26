@@ -100,6 +100,9 @@ pub(crate) fn capitalise(word: &str) -> String {
 
 pub(crate) struct Suggester {
     pub today: Day,
+    /// The day that days to come are counted from (see
+    /// [`crate::days::Context::from`]).
+    pub from: Day,
     pub locale: Locale,
 }
 
@@ -123,7 +126,7 @@ impl Suggester {
     /// Every day some words on their own might mean. `text` is in lower
     /// case, its words a space apart.
     pub fn days(&self, text: &str) -> Vec<Named> {
-        let today = self.today;
+        let (today, counted_from) = (self.today, self.from);
         let mut found: Vec<Named> = Vec::new();
         let mut push = |day: Option<Day>, name: Option<String>| {
             if let Some(day) = day.filter(|day| *day >= today) {
@@ -160,7 +163,7 @@ impl Suggester {
         if let Some((count, (length, name))) =
             counted(rest).and_then(|(count, word)| Some((count.parse::<i64>().ok()?, unit(word)?)))
         {
-            push(span(today, count, length), Some(format!("In {}", plural(count, name))));
+            push(span(counted_from, count, length), Some(format!("In {}", plural(count, name))));
             return found;
         }
 
@@ -176,7 +179,7 @@ impl Suggester {
                 ("years", Length::Year, "year"),
             ] {
                 if word.starts_with(typed.as_str()) {
-                    push(span(today, n, length), Some(format!("In {}", plural(n, name))));
+                    push(span(counted_from, n, length), Some(format!("In {}", plural(n, name))));
                     any = true;
                 }
             }
@@ -189,7 +192,7 @@ impl Suggester {
         let bare = text.strip_prefix("in ").unwrap_or(text);
         let bare = bare.strip_prefix("a ").unwrap_or(bare);
         if bare.len() >= 4 && "fortnight".starts_with(bare) {
-            push(today.add_days(14), Some("In 2 weeks".to_string()));
+            push(counted_from.add_days(14), Some("In 2 weeks".to_string()));
             return found;
         }
 
@@ -266,7 +269,7 @@ impl Suggester {
                     (Length::Month, "month"),
                     (Length::Year, "year"),
                 ] {
-                    push(span(today, n, length), Some(format!("In {}", plural(n, name))));
+                    push(span(counted_from, n, length), Some(format!("In {}", plural(n, name))));
                 }
             }
             return found;
@@ -300,7 +303,7 @@ impl Suggester {
             && c.is_some_and(|c| "week".starts_with(c))
             && !weekdays(a).is_empty();
         if next_week || week_after {
-            let monday = today.next_after(self.locale.week_start());
+            let monday = counted_from.next_after(self.locale.week_start());
             for weekday in weekdays(if next_week { b.unwrap_or_default() } else { a }) {
                 let day = monday.and_then(|first| first.next(weekday));
                 push(day, Some(format!("{} next week", weekday.name())));
@@ -345,14 +348,17 @@ impl Suggester {
         if let ("next", Some(b)) = (a, b) {
             // Next week starts on Monday, and a week today is often meant too.
             if "week".starts_with(b) {
-                push(today.next_after(self.locale.week_start()), Some("Next week".to_string()));
-                push(today.add_days(7), Some("In a week".to_string()));
+                push(
+                    counted_from.next_after(self.locale.week_start()),
+                    Some("Next week".to_string()),
+                );
+                push(counted_from.add_days(7), Some("In a week".to_string()));
             }
             if "month".starts_with(b) {
-                push(today.month_start().add_months(1), Some("Next month".to_string()));
+                push(counted_from.month_start().add_months(1), Some("Next month".to_string()));
             }
             if "year".starts_with(b) {
-                push(Day::new(today.year() + 1, 1, 1), Some("Next year".to_string()));
+                push(Day::new(counted_from.year() + 1, 1, 1), Some("Next year".to_string()));
             }
             return found;
         }
@@ -362,14 +368,14 @@ impl Suggester {
                 push(Some(today), Some("Today".to_string()));
             }
             if "tomorrow".starts_with(a) {
-                push(today.add_days(1), Some("Tomorrow".to_string()));
+                push(counted_from.add_days(1), Some("Tomorrow".to_string()));
             }
             if a.len() >= 2 && "weekend".starts_with(a) {
                 push(today.next(Weekday::Saturday), Some("This weekend".to_string()));
             }
             // The next one after today, as today has its own name.
             for weekday in weekdays(a) {
-                push(today.next_after(weekday), Some(weekday.name().to_string()));
+                push(counted_from.next_after(weekday), Some(weekday.name().to_string()));
             }
             if a.len() >= 3 {
                 for month in months(a) {

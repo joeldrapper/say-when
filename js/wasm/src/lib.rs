@@ -253,6 +253,12 @@ impl Readers {
                 let about = (reader.about(text()?), *locale);
                 answer(self.keep(about))
             }
+            "still_up" => {
+                let until = asked.maybe_time("until")?.ok_or("no until")?;
+                let (reader, locale) = self.get(asked)?;
+                let up = (reader.still_up(today()?, until), *locale);
+                answer(self.keep(up))
+            }
             "drop" => {
                 self.made.remove(&asked.reader()?);
                 answer(())
