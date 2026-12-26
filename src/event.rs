@@ -415,6 +415,17 @@ fn repeats_days(word: &str) -> bool {
         || (one != word && WEEKDAY_WORDS.iter().any(|(name, _)| *name == one))
 }
 
+/// What's said after "day" to name something else, like "day trip" and "day
+/// off", so "every week day trip" isn't every weekday.
+const DAY_OUT: [&str; 30] = [
+    "break", "camp", "camps", "care", "center", "centre", "course", "hire", "job", "nursery",
+    "off", "out", "pass", "passes", "rate", "release", "retreat", "return", "school", "shift",
+    "shifts", "spa", "surgery", "ticket", "tickets", "tour", "tours", "trip", "trips", "visit",
+];
+/// Words that leave days out of a repeat, as in "every day, no sundays", but
+/// more often start what an event's called, as in "every day no sugar".
+const LEAVES_OUT: [&str; 4] = ["without", "minus", "save", "no"];
+
 /// What the name of a street ends with, so what's before it is an address
 /// even in lower case, as in "at 22 beulah hill".
 const STREETS: [&str; 20] = [
@@ -1682,7 +1693,22 @@ impl Sentence<'_> {
                                     || matches!(next, "of" | "past" | "to" | "final" | "finals")
                             })
                     });
-                    if !self.free(last) || leads_on || part {
+                    // "Every week day trip" is a day trip every week, and
+                    // "every week end of day" at the end of a day.
+                    let named = (start + 1..=last).any(|at| {
+                        self.plain(at - 1) == Some("week")
+                            && self.plain(at + 1).is_some_and(|next| match self.plain(at) {
+                                Some("day") => DAY_OUT.contains(&next),
+                                Some("end") => next == "of",
+                                _ => false,
+                            })
+                    });
+                    if !self.free(last)
+                        || leads_on
+                        || part
+                        || named
+                        || self.day_is_named(start, last)
+                    {
                         continue;
                     }
                     let said: Vec<&str> = (start..start + size)
@@ -1702,6 +1728,32 @@ impl Sentence<'_> {
             }
         }
         None
+    }
+
+    /// Whether the day of the week some words end on is part of what the
+    /// event is, and not the last of those it repeats on or leaves out: "every
+    /// friday to Sun Island", "every weekday save Friday's receipts".
+    fn day_is_named(&self, start: usize, last: usize) -> bool {
+        let Some(day) = self.plain(last) else { return false };
+        let to = last > start && matches!(self.plain(last - 1), Some("to" | "through" | "thru"));
+        let out =
+            (start..last).any(|at| self.plain(at).is_some_and(|word| LEAVES_OUT.contains(&word)));
+        // Two letters are a day only as they're typed: "to Th Jones".
+        if to && day.len() == 2 && day.chars().all(char::is_alphabetic) {
+            return true;
+        }
+        if !(to || out) || !is_weekday(day.split(['\'', '’']).next().unwrap_or(day)) {
+            return false;
+        }
+        let text = &self.words[last].text;
+        let goes_on = self.free(last + 1)
+            && self
+                .plain(last + 1)
+                .is_some_and(|word| !JOINERS.contains(&word) && word != "with" && word != "and");
+        // Cut short, it may be a name, as in "to Mon Ami".
+        let short = day.len() < 6 && text.starts_with(char::is_uppercase);
+        text.contains(['\'', '’'])
+            || (goes_on && (out || short || DAY_BY_TIME_WORDS.contains(&day)))
     }
 
     /// How some words say it repeats, from a day: on a schedule, and not
