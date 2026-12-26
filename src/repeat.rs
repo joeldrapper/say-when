@@ -241,11 +241,9 @@ impl RepeatParser<'_> {
     }
 
     /// Several days of the week: "mon wed and fri", "tue, thu", "monday to
-    /// thursday".
+    /// thursday", "mon-thu and sat".
     fn weekday_list(&self, at: usize) -> Vec<Weekdays> {
-        let mut found = self.weekday_range(at);
-        found.extend(self.weekdays_up_to(at, WEEKDAY_WORDS.len()));
-        found
+        self.weekdays_up_to(at, WEEKDAY_WORDS.len())
     }
 
     /// From one day of the week to another, round the end of the week when
@@ -281,17 +279,21 @@ impl RepeatParser<'_> {
             return Vec::new();
         }
         let mut found = Vec::new();
-        for first in self.weekdays(at) {
+        let ranges = self.weekday_range(at).into_iter().map(|range| (range, true));
+        let days = self.weekdays(at).into_iter().map(|days| (days, false));
+        for (first, range) in ranges.chain(days) {
             found.push(first.clone());
             // Not "weekdays and weekends".
-            let [only] = first.days[..] else { continue };
+            if first.days.len() > 1 && !range {
+                continue;
+            }
             let next = if self.is(first.at, &["and", "&"]) { first.at + 1 } else { first.at };
             for more in self.weekdays_up_to(next, most - 1) {
                 if !more.working
-                    && !more.days.contains(&only)
-                    && (more.days.len() == 1 || more.at > next + 1)
+                    && !more.days.iter().any(|day| first.days.contains(day))
+                    && (more.days.len() == 1 || more.at > next + 1 || next > first.at)
                 {
-                    let days = [&[only][..], &more.days].concat();
+                    let days = [&first.days[..], &more.days].concat();
                     found.push(Weekdays { days, working: false, at: more.at });
                 }
             }

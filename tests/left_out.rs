@@ -95,6 +95,14 @@ fn repeats_from_one_day_of_the_week_to_another() {
     {
         assert_eq!(rule(text), TO_THURSDAY, "{text}");
     }
+    let and_saturday = format!("{TO_THURSDAY},SA");
+    for text in ["every mon-thu and sat", "mon to thu, sat", "every mon and tue to thu and sat"] {
+        assert_eq!(rule(text), and_saturday, "{text}");
+    }
+    assert_eq!(event("Gym every mon-thu and sat"), ("Gym".into(), and_saturday));
+    assert_eq!(rule("every day except mon-wed and sat"), "FREQ=WEEKLY;BYDAY=TH,FR,SU");
+    assert_eq!(rule("every wed and weekends"), "FREQ=WEEKLY;BYDAY=WE,SA,SU");
+    assert_eq!(rule("mon to thu and weekends"), format!("{TO_THURSDAY},SA,SU"));
     assert_eq!(rule("every fri-mon"), "FREQ=WEEKLY;BYDAY=MO,FR,SA,SU");
     // To a day that isn't one of the week, it's when it stops.
     assert_eq!(rule("every wed to 27 jan"), "FREQ=WEEKLY;BYDAY=WE;UNTIL=20270127");
