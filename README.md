@@ -11,13 +11,14 @@ plain English, the way people type them into a date picker or a calendar:
 - **a search, as it's typed**: "t" is Today, Tomorrow, Tuesday and Thursday
 - **a time of day**: "1pm", "13:30", "half three", "quarter to 5", "noon"
 - **how something repeats**, as an iCalendar RRULE: "every other thursday",
-  "every fourth day", "weekdays but friday", "the last working day of the
+  "every fourth day", "every quarter", "tuesday evenings", "weekdays but friday", "the last working day of the
   month", "weekly until christmas", "the weekend before each mother's day"
 - **where something is from a day**, like a reminder from its event: "3
   days before", "the friday before", "the day before at 9am", "an hour
   before"
 - **when something is, and nothing else**: "tomorrow 2-4pm", "fri 6pm to
-  sun 5pm", "3pm for an hour", "next month"
+  sun 5pm", "3pm for an hour", "next month", and "in 2 hours" when it's
+  told the time
 - **an event typed as a sentence**: "Lunch with Priya tomorrow at 1 at
   Monmouth", "Standup every weekday at 9:30 for 15 mins", with which words
   were read as what, for showing them as they're typed

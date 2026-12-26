@@ -145,6 +145,7 @@ test('events', () => {
 		}));
 		const event = reader.event(each.text, {
 			today: today(each),
+			now: each['now'] as string | undefined,
 			fallbackTime: fixture.fallback_time,
 			mentions
 		});
@@ -167,7 +168,7 @@ test('events', () => {
 
 test('when', () => {
 	run('when', (each, reader) => {
-		const when = reader.when(each.text, today(each));
+		const when = reader.when(each.text, today(each), each['now'] as string | undefined);
 		return (
 			when && {
 				start_day: when.startDay,

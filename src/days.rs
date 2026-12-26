@@ -299,7 +299,7 @@ impl<'a> Parser<'a> {
             (Unit::Day, 1, &["day", "days", "d"]),
             (Unit::Week, 1, &["week", "weeks", "w", "wk", "wks"]),
             (Unit::Week, 2, &["fortnight", "fortnights"]),
-            (Unit::Month, 1, &["month", "months", "mo", "mos"]),
+            (Unit::Month, 1, &["month", "months", "mo", "mos", "mth", "mths"]),
             (Unit::Year, 1, &["year", "years", "y", "yr", "yrs"]),
         ];
         let mut found: Vec<(Unit, i64, usize, bool)> = Vec::new();
@@ -598,6 +598,40 @@ impl<'a> Parser<'a> {
                 }
             }
         }
+        // "tomorrow week" and "today fortnight", said the same way as
+        // "friday week".
+        let near = [("today", 0), ("tomorrow", 1), ("tmrw", 1)]
+            .into_iter()
+            .find_map(|(word, days)| self.exactly(at, word).then_some(days));
+        if let Some(days) = near {
+            for (word, count) in [("week", 1), ("fortnight", 2)] {
+                if self.exactly(at + 1, word) {
+                    let base = Box::new(DayExpr::FromToday(days));
+                    found.push((
+                        DayExpr::After { count, unit: Unit::Week, base, tells: false },
+                        at + 2,
+                    ));
+                }
+            }
+        }
+        // "two fridays from now", "3 mondays away": the second or third to
+        // come.
+        if let Some(n) = n.filter(|n| *n > 1)
+            && let Some(weekday) = self
+                .word(at + 1)
+                .and_then(|word| word.strip_suffix('s'))
+                .and_then(|one| WEEKDAY_WORDS.iter().find(|(name, _)| *name == one))
+                .map(|(_, weekday)| *weekday)
+        {
+            let end = if self.is(at + 2, &["from"]) && self.is(at + 3, &["now"]) {
+                Some(at + 4)
+            } else {
+                self.is(at + 2, &["away"]).then_some(at + 3)
+            };
+            if let Some(end) = end {
+                found.push((DayExpr::WeekdayWeeks { weekday, weeks: n - 1 }, end));
+            }
+        }
         // "the fourth day after christmas", "the 3rd working day before
         // it": counted as "4 days after", since the first day after is the
         // day after. Days only: "the second week after easter" is a week.
@@ -766,6 +800,22 @@ impl<'a> Parser<'a> {
             found.push((index, end));
         }
         found
+    }
+
+    /// Where each day with a name that starts at a place ends: "christmas",
+    /// "new year", "mum's birthday".
+    pub fn names_a_day(&self, at: usize) -> Vec<usize> {
+        self.atom(at)
+            .into_iter()
+            .filter(|(expr, _)| {
+                matches!(
+                    expr,
+                    DayExpr::Holiday { year: YearRef::Coming, .. }
+                        | DayExpr::Named { year: YearRef::Coming, .. }
+                )
+            })
+            .map(|(_, end)| end)
+            .collect()
     }
 
     /// A day on its own: "today", "tomorrow", "fri", "next fri", "9 dec",

@@ -53,6 +53,10 @@ pub struct EventContext {
     pub fallback_day: Day,
     /// The time it's at if nothing says.
     pub fallback_time: Time,
+    /// The time it is now, when it's known, which "in 2 hours" is counted
+    /// from. Without it, that's left in the title.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub now: Option<Time>,
     /// How long it lasts, in minutes, when it's at a time and nothing
     /// says for how long, or what it is doesn't. An hour unless said.
     #[cfg_attr(feature = "serde", serde(default = "an_hour"))]
@@ -75,6 +79,7 @@ impl EventContext {
             today,
             fallback_day: today,
             fallback_time,
+            now: None,
             default_length: 60,
             mentions: Vec::new(),
         }
@@ -301,7 +306,7 @@ const EVENING: Hours = Hours::new(17, 24);
 /// Words that are a day on their own. Any other word read as one, like
 /// "may", "march", "sun" or "to", half typed for "today", has to be beside
 /// another to count, unless it's still being typed.
-const DAY_WORDS: [&str; 26] = [
+const DAY_WORDS: [&str; 29] = [
     "today",
     "tonight",
     "tomorrow",
@@ -328,6 +333,9 @@ const DAY_WORDS: [&str; 26] = [
     "xmas",
     "easter",
     "weekend",
+    "eow",
+    "eom",
+    "eoy",
 ];
 /// Words that are a day on their own only straight before or after a time,
 /// as in "Night shift sat 19:30", since "sat" and "the sun" are said for
@@ -336,7 +344,7 @@ const DAY_BY_TIME_WORDS: [&str; 2] = ["sat", "sun"];
 /// Words that are part of a day, but say nothing on their own.
 const FILLERS: [&str; 5] = ["on", "the", "this", "next", "by"];
 /// Words that start saying how it repeats.
-const REPEATS: [&str; 32] = [
+const REPEATS: [&str; 37] = [
     "every",
     "each",
     "daily",
@@ -344,13 +352,17 @@ const REPEATS: [&str; 32] = [
     "weekly",
     "fortnightly",
     "biweekly",
+    "bi-weekly",
     "monthly",
     "bimonthly",
+    "bi-monthly",
     "quarterly",
     "biannually",
     "biannual",
     "semiannually",
     "semiannual",
+    "bi-annually",
+    "semi-annually",
     "half-yearly",
     "six-monthly",
     "yearly",
@@ -369,6 +381,7 @@ const REPEATS: [&str; 32] = [
     "fridays",
     "saturdays",
     "sundays",
+    "mwf",
 ];
 /// Whether the words from a place start to say how something repeats: one
 /// of the words that always do, or "once", "half" or "alternate" with the
@@ -379,7 +392,10 @@ fn says_repeat(words: &[&str]) -> bool {
     match words {
         [word, ..] if REPEATS.contains(word) => true,
         ["once", next, ..] => matches!(*next, "a" | "an" | "per" | "every" | "each"),
-        ["half", "yearly", ..] => true,
+        ["half", "yearly", ..] | ["twice", "yearly", ..] => true,
+        ["twice", "a" | "per", "year", ..] => true,
+        // "saturday mornings".
+        [days, part, ..] if says_days(days) && parts(part).is_some() => true,
         // "alternate days", "alternate tuesdays", but not "alternate route".
         ["alternate", next, ..] => {
             let one = next.strip_suffix('s').unwrap_or(next);
@@ -394,7 +410,9 @@ fn says_repeat(words: &[&str]) -> bool {
 /// it is a time, as in "thursdays 6-7.15" and "every weekday 3.15".
 fn repeats_days(word: &str) -> bool {
     let one = word.strip_suffix('s').unwrap_or(word);
-    one == "weekday" || (one != word && WEEKDAY_WORDS.iter().any(|(name, _)| *name == one))
+    one == "weekday"
+        || word == "mwf"
+        || (one != word && WEEKDAY_WORDS.iter().any(|(name, _)| *name == one))
 }
 
 /// What the name of a street ends with, so what's before it is an address
@@ -482,9 +500,15 @@ fn part(word: &str) -> Option<Part> {
         "afternoon" => (Hours::new(12, 18), Time::new(14, 0)),
         "evening" | "tonight" => (EVENING, Time::new(19, 0)),
         "night" => (Hours::new(18, 6), None),
+        "lunchtime" => (Hours::new(11, 16), Time::new(12, 0)),
         _ => return None,
     };
     Some(Part { hours, time })
+}
+
+/// A part of the day it is each week, like "mornings".
+fn parts(word: &str) -> Option<Part> {
+    word.strip_suffix('s').filter(|one| *one != "lunchtime").and_then(part)
 }
 
 /// Whether a word could be part of saying when something is, other than
@@ -574,6 +598,12 @@ fn is_month(word: &str) -> bool {
 fn is_weekday(word: &str) -> bool {
     weekday_alias(word).is_some()
         || (word.len() >= 3 && WEEKDAY_WORDS.iter().any(|(name, _)| name.starts_with(word)))
+}
+
+/// A word for a day of the week or several of them, which a part of the day
+/// is said after, like "tuesday", "tuesdays", "weekend" and "mwf".
+fn says_days(word: &str) -> bool {
+    is_weekday(word) || repeats_days(word) || matches!(word, "weekend" | "weekends")
 }
 
 /// A word for how long, after a number.
@@ -716,6 +746,15 @@ struct Range {
     start_day: Day,
     end_day: Day,
     times: Option<(Time, Time)>,
+}
+
+/// The longest run of words that's a day: where it starts, how many words
+/// it is, and what it reads as.
+struct LongestDay {
+    from: usize,
+    size: usize,
+    readings: Vec<DayReading>,
+    said: String,
 }
 
 /// One side of a range: a day, and maybe a time, and nothing else.
@@ -975,6 +1014,22 @@ impl Sentence<'_> {
         false
     }
 
+    /// The part of the day it is each time, when a word's that: "saturday
+    /// mornings", "weekday evenings", "every weekday morning", "every morning".
+    fn weekly_part(&self, index: usize) -> Option<Part> {
+        let word = self.plain(index)?;
+        let before = self.before(index, 1)?;
+        if says_days(before) {
+            // "every weekday morning" too. "Every saturday morning" is read
+            // as "saturday morning" is.
+            let each =
+                !is_weekday(before) && matches!(self.before(index, 2), Some("every" | "each"));
+            parts(word).or_else(|| part(word).filter(|_| each))
+        } else {
+            part(word).filter(|_| matches!(before, "every" | "each"))
+        }
+    }
+
     /// The part of the day it's in, if it's said: with a day or a time,
     /// like "tomorrow morning", "this evening", "tonight" or "11 at
     /// night", which say when and leave the title, or as what the event
@@ -984,6 +1039,12 @@ impl Sentence<'_> {
         let (mut said, mut named, mut today) = (None, None, false);
         for index in 0..self.words.len() {
             let word = self.words[index].plain.clone();
+            // "saturday mornings" and "every morning", which the repeat reads.
+            let weekly = self.weekly_part(index);
+            if weekly.is_some() && self.event && self.free(index) {
+                said = said.or(weekly);
+                continue;
+            }
             let Some(found) = part(&word).filter(|_| self.free(index)) else { continue };
             let free =
                 |sentence: &Sentence, back: usize| index >= back && sentence.free(index - back);
@@ -998,10 +1059,15 @@ impl Sentence<'_> {
                 && free(self, 2)
             {
                 self.take(index - 2, index + 1, Role::Time);
-            } else if self.before(index, 1) == Some("at") && word == "night" && free(self, 1) {
+            } else if self.before(index, 1) == Some("at")
+                && matches!(word.as_str(), "night" | "lunchtime")
+                && free(self, 1)
+            {
                 self.take(index - 1, index + 1, Role::Time);
             } else if free(self, 1)
-                && self.before(index, 1).is_some_and(|before| DAY_WORDS.contains(&before))
+                && self
+                    .before(index, 1)
+                    .is_some_and(|before| DAY_WORDS.contains(&before) || self.short_day(index - 1))
             {
                 self.take(index, index + 1, Role::Time);
             }
@@ -1038,9 +1104,19 @@ impl Sentence<'_> {
                 kind(before).is_some()
                     || DAY_WORDS.contains(&before)
                     || is_written_day(before)
-                    || (repeats_days(before)
+                    || ((repeats_days(before) || self.weekly_part(at - 1).is_some())
                         && !after.is_some_and(|after| matches!(after, "time" | "times")))
             })
+        {
+            return true;
+        }
+        // "Football sat 10" and "sat 8 till late", but not "Mia sat 10 exams".
+        if before_role == Some(Role::Title)
+            && self.short_day(at - 1)
+            && match self.role(at + size) {
+                None => at > 1,
+                role => role.is_some_and(Role::is_when),
+            }
         {
             return true;
         }
@@ -1056,6 +1132,60 @@ impl Sentence<'_> {
         self.free(at + size)
             && after.is_some_and(|after| UNTIL.contains(&after))
             && clock_at(&self.plains(), at + size + 1, false).is_some()
+    }
+
+    /// Whether the number at a place is a time for the day straight after
+    /// it: "9.30 tuesday", "9.30 on friday", and "10 tomorrow" with nothing
+    /// before it. Minutes after a dot are, unless they'd be odd ones or
+    /// it's which of something it is, as in "Version 2.15 tuesday". A bare
+    /// number is more likely how many, as in "Chapter 10 tomorrow".
+    fn before_day(&self, at: usize) -> bool {
+        const NUMBERED: [&str; 17] = [
+            "version", "v", "release", "update", "upgrade", "patch", "build", "ios", "ipados",
+            "macos", "chapter", "section", "part", "unit", "lesson", "no", "number",
+        ];
+        let on = usize::from(self.plain(at + 1) == Some("on") && self.free(at + 1));
+        let Some(day) = self.plain(at + 1 + on).filter(|_| self.free(at + 1 + on)) else {
+            return false;
+        };
+        let near = matches!(day, "today" | "tomorrow" | "tmrw" | "tonight");
+        if !near && !is_weekday(day) {
+            return false;
+        }
+        let word = self.plain(at).unwrap_or_default();
+        match word.split_once('.') {
+            Some((_, minutes)) => {
+                figures(minutes).is_some_and(|minutes| minutes % 5 == 0)
+                    && !self.before(at, 1).is_some_and(|before| NUMBERED.contains(&before))
+                    && !self.may_be_numbered(at)
+            }
+            None => near && on == 0 && at == 0 && figures(word).is_some(),
+        }
+    }
+
+    /// Whether the number at a place may be which of a name's it is, as in
+    /// "Install Python 3.10": after a word with a capital that isn't the
+    /// first, unless it's who it's with, as in "Lunch with Priya 1.15".
+    fn may_be_numbered(&self, at: usize) -> bool {
+        at > 1
+            && self.words[at - 1].text.starts_with(char::is_uppercase)
+            && !matches!(self.before(at, 2), Some("with" | "and" | "&" | "for"))
+    }
+
+    /// Whether four figures at a place are a time, as in "friday 1500":
+    /// straight after a day of the week, or one like "tomorrow", with
+    /// nothing of the title after them that they might count.
+    fn joined_after_day(&self, at: usize) -> bool {
+        let day = |word: &str| matches!(word, "today" | "tomorrow" | "tmrw") || is_weekday(word);
+        self.plain(at).is_some_and(|word| all_figures(word, 4, 4))
+            && self.before(at, 1).is_some_and(day)
+            && self.free(at - 1)
+            // Not the year of "Easter Monday 2028".
+            && !(at.saturating_sub(3)..at).any(|from| self.is_named_day(from, at))
+            && (!self.free(at + 1)
+                || self.plain(at + 1).is_some_and(|word| {
+                    word.is_empty() || JOINERS.contains(&word) || matches!(word, "with" | "@")
+                }))
     }
 
     /// Whether a time that can't be anything else, like "11am", is said
@@ -1136,35 +1266,27 @@ impl Sentence<'_> {
     /// "2-4pm", "from 1 to 3", "1pm until 2:30", or only when it ends,
     /// "until 4".
     fn times(&mut self, within: Option<Hours>) -> Option<Times> {
-        // "till late" says nothing.
+        // "till late" says no more than that it starts in the evening.
+        let mut within = within;
         for index in 0..self.words.len() {
             let until = self.plain(index).is_some_and(|word| UNTIL.contains(&word));
             if self.free(index) && until && self.plain(index + 1) == Some("late") {
                 self.take(index, index + 2, Role::Time);
+                within = within.or(Some(EVENING));
             }
         }
         #[derive(Clone, Copy, PartialEq)]
         enum Pass {
             Led,
             Beside,
-            Until,
         }
-        for pass in [Pass::Led, Pass::Beside, Pass::Until] {
+        for pass in [Pass::Led, Pass::Beside] {
             for index in 0..self.words.len() {
                 if !self.free(index) {
                     continue;
                 }
                 let plains = self.plains();
                 let word = plains[index];
-                // "until 4": only when it ends.
-                if pass == Pass::Until {
-                    if !UNTIL.contains(&word) || !self.free(index + 1) {
-                        continue;
-                    }
-                    let Some((end, size)) = clock_at(&plains, index + 1, true) else { continue };
-                    self.take(index, index + 1 + size, Role::Time);
-                    return Some((None, Some(EndTime::After(end)), false));
-                }
                 let lead = pass == Pass::Led && leads(word);
                 let mut at = if lead { index + 1 } else { index };
                 // "at about 9".
@@ -1214,7 +1336,8 @@ impl Sentence<'_> {
                     }
                 }
 
-                let Some((first, size)) = clock_at(&plains, at, lead) else { continue };
+                let joined = pass == Pass::Beside && self.joined_after_day(at);
+                let Some((first, size)) = clock_at(&plains, at, lead || joined) else { continue };
                 // In the first pass, "2 until 3:30" and "1 to 2pm" too,
                 // before what ends them is read alone.
                 let joiner = plains.get(at + size).copied().unwrap_or_default();
@@ -1242,7 +1365,7 @@ impl Sentence<'_> {
                 let counts = if pass == Pass::Led {
                     first.alone || lead || ranged
                 } else {
-                    self.beside(at, size)
+                    joined || self.beside(at, size) || (size == 1 && self.before_day(at))
                 };
                 if dated || numbered || !counts {
                     continue;
@@ -1263,6 +1386,120 @@ impl Sentence<'_> {
                 return Some((Some(start), finish, first.midnight && finish.is_none()));
             }
         }
+        self.until().map(|end| (None, Some(end), false))
+    }
+
+    /// Only when it ends: "until 4".
+    fn until(&mut self) -> Option<EndTime> {
+        for index in 0..self.words.len() {
+            if !self.free(index)
+                || !self.free(index + 1)
+                || !self.plain(index).is_some_and(|word| UNTIL.contains(&word))
+            {
+                continue;
+            }
+            let Some((end, size)) = clock_at(&self.plains(), index + 1, true) else { continue };
+            self.take(index, index + 1 + size, Role::Time);
+            return Some(EndTime::After(end));
+        }
+        None
+    }
+
+    /// How long the words from a place say, and where they end: "2 hours",
+    /// "an hour and a half", "45 mins", "1h30", and with `days`, "3 days",
+    /// "a week" or "3 nights".
+    fn length_at(&self, mut at: usize, days: bool) -> Option<(Length, usize)> {
+        let amount = |word: Option<&str>| match word? {
+            "an" | "a" | "one" => Some(1.0),
+            "half" => Some(0.5),
+            word => number(word).or_else(|| hour_word(word).map(f64::from)),
+        };
+        // "1h30", "90m", "2h" in a word.
+        let short = self.plain(at).and_then(short_length);
+        if let Some(length) = short.filter(|length| days || matches!(length, Length::Minutes(_))) {
+            return Some((length, at + 1));
+        }
+        // "half an hour".
+        let mut n = amount(self.plain(at));
+        if self.plain(at) == Some("half") && matches!(self.plain(at + 1), Some("an" | "a")) {
+            at += 1;
+        }
+        // "a couple of hours".
+        if self.plain(at) == Some("a") && matches!(self.plain(at + 1), Some("couple" | "pair")) {
+            n = Some(2.0);
+            at += if self.plain(at + 2) == Some("of") { 2 } else { 1 };
+        }
+        let n = n?;
+        let unit = self.plain(at + 1).unwrap_or_default();
+        let mut minutes = if is_hours(unit) {
+            n * 60.0
+        } else if is_minutes(unit) || unit == "m" {
+            n
+        } else if days {
+            let each = match unit {
+                "day" | "days" | "night" | "nights" => 1.0,
+                "week" | "weeks" => 7.0,
+                "fortnight" => 14.0,
+                _ => return None,
+            };
+            let nights = i64::from(unit.starts_with("night"));
+            return Some((Length::Days(((n * each).round() as i64).max(1) + nights), at + 2));
+        } else {
+            return None;
+        };
+        let mut end = at + 2;
+        // "1 hour 30 minutes".
+        if is_hours(unit) {
+            let from = end + usize::from(self.plain(end) == Some("and"));
+            let minutes_unit = self.plain(from + 1);
+            if minutes_unit.is_some_and(is_minutes)
+                && let Some(more) = amount(self.plain(from)).filter(|more| *more >= 1.0)
+            {
+                return Some((Length::Minutes((minutes + more).round() as i64), from + 2));
+            }
+        }
+        // "and a half".
+        if self.plain(end) == Some("and")
+            && self.plain(end + 1) == Some("a")
+            && self.plain(end + 2) == Some("half")
+        {
+            if is_hours(unit) {
+                minutes += 30.0;
+            }
+            end += 3;
+        }
+        (minutes > 0.0).then_some((Length::Minutes(minutes.round() as i64), end))
+    }
+
+    /// So long from now, when it's known what time it is: "in 2 hours", "in
+    /// half an hour", "20 minutes from now".
+    fn soon(&mut self) -> Option<(Day, Time)> {
+        let now = self.context.now?;
+        for index in 0..self.words.len() {
+            let led = self.plain(index) == Some("in");
+            let Some((Length::Minutes(minutes), end)) =
+                self.length_at(index + usize::from(led), false)
+            else {
+                continue;
+            };
+            let from_now = self.plain(end) == Some("from") && self.plain(end + 1) == Some("now");
+            let end = if from_now { end + 2 } else { end };
+            // "in 100m final" is how far, where "in 20m" is how long.
+            let metres = short_metres(self.plain(end - 1).unwrap_or_default())
+                && !self.words[end - 1].text.ends_with([':', ','])
+                && self.free(end)
+                && self.plain(end).is_some_and(|word| {
+                    word != "with"
+                        && !JOINERS.iter().chain(&DAY_WORDS).chain(&UNTIL).any(|each| *each == word)
+                });
+            if metres || !(led || from_now) || !(index..end).all(|at| self.free(at)) {
+                continue;
+            }
+            let at = i64::from(now.minutes()).checked_add(minutes)?;
+            let day = self.context.today.add_days(at.div_euclid(24 * 60))?;
+            self.take(index, end, Role::Time);
+            return Some((day, Time::from_minutes(at)));
+        }
         None
     }
 
@@ -1271,70 +1508,14 @@ impl Sentence<'_> {
     /// "30 min call". With `days`, in days: "for 3 days", "for a week",
     /// "for 3 nights", to the morning after the last.
     fn lasts(&mut self, days: bool) -> Option<Length> {
-        let amount = |word: Option<&str>| match word? {
-            "an" | "a" | "one" => Some(1.0),
-            "half" => Some(0.5),
-            word => number(word).or_else(|| hour_word(word).map(f64::from)),
-        };
         for index in 0..self.words.len() {
             if !self.free(index) || self.plain(index) != Some("for") {
                 continue;
             }
-            let mut at = index + 1;
-            // "1h30", "90m", "2h" in a word.
-            let short = self.plain(at).and_then(short_length);
-            if let Some(length) =
-                short.filter(|length| days || matches!(length, Length::Minutes(_)))
-            {
-                self.take(index, at + 1, Role::Length);
+            if let Some((length, end)) = self.length_at(index + 1, days) {
+                self.take(index, end, Role::Length);
                 return Some(length);
             }
-            // "half an hour".
-            let mut n = amount(self.plain(at));
-            if self.plain(at) == Some("half") && matches!(self.plain(at + 1), Some("an" | "a")) {
-                at += 1;
-            }
-            // "a couple of hours".
-            if self.plain(at) == Some("a") && matches!(self.plain(at + 1), Some("couple" | "pair"))
-            {
-                n = Some(2.0);
-                at += if self.plain(at + 2) == Some("of") { 2 } else { 1 };
-            }
-            let Some(n) = n else { continue };
-            let unit = self.plain(at + 1).unwrap_or_default();
-            let mut minutes = if is_hours(unit) {
-                n * 60.0
-            } else if is_minutes(unit) || unit == "m" {
-                n
-            } else if days {
-                let each = match unit {
-                    "day" | "days" | "night" | "nights" => 1.0,
-                    "week" | "weeks" => 7.0,
-                    "fortnight" => 14.0,
-                    _ => continue,
-                };
-                let nights = i64::from(unit.starts_with("night"));
-                self.take(index, at + 2, Role::Length);
-                return Some(Length::Days(((n * each).round() as i64).max(1) + nights));
-            } else {
-                continue;
-            };
-            let mut end = at + 2;
-            // "and a half".
-            if self.plain(end) == Some("and")
-                && self.plain(end + 1) == Some("a")
-                && self.plain(end + 2) == Some("half")
-            {
-                if is_hours(unit) {
-                    minutes += 30.0;
-                }
-                end += 3;
-            }
-            if minutes <= 0.0 {
-                continue;
-            }
-            self.take(index, end, Role::Length);
-            return Some(Length::Minutes(minutes.round() as i64));
         }
         if days {
             return None;
@@ -1367,6 +1548,10 @@ impl Sentence<'_> {
                 (number(word), self.plain(index + 1).unwrap_or_default(), 2)
             };
             let Some(n) = n.filter(|_| one || is_minutes(unit) || is_hours(unit)) else { continue };
+            // "In 2 hours call Mum" is when, not how long.
+            if self.before(index, 1) == Some("in") {
+                continue;
+            }
             if (!one && !self.free(index + 1)) || (!timed && !self.free(index + size)) {
                 continue;
             }
@@ -1420,6 +1605,19 @@ impl Sentence<'_> {
                     starts.insert(0, at);
                 }
             }
+            // "tuesday and thursday evenings", from the first of them.
+            let mut first = index;
+            while first > 0 && self.free(first - 1) && is_weekday(&self.words[index].plain) {
+                let and = matches!(self.plain(first - 1), Some("and" | "&"));
+                let day = first - 1 - usize::from(and && first > 1);
+                if !self.free(day) || !self.plain(day).is_some_and(is_weekday) {
+                    break;
+                }
+                first = day;
+            }
+            if first < index {
+                starts.push(first);
+            }
             starts.push(index);
             for start in starts {
                 // Free words, or the time between them, up to the first
@@ -1436,7 +1634,18 @@ impl Sentence<'_> {
                     let leads_on = self.plain(last).is_some_and(|word| {
                         JOINERS.contains(&word) || FILLERS.contains(&word) || word.is_empty()
                     });
-                    if !self.free(last) || leads_on {
+                    // "every quarter hour" and "every quarter final" aren't
+                    // every three months.
+                    // Nor are "every quarter of an hour" and longer.
+                    let part = (start..=last).any(|at| {
+                        self.free(at)
+                            && self.plain(at) == Some("quarter")
+                            && self.plain(at + 1).is_some_and(|next| {
+                                is_hours(next)
+                                    || matches!(next, "of" | "past" | "to" | "final" | "finals")
+                            })
+                    });
+                    if !self.free(last) || leads_on || part {
                         continue;
                     }
                     let said: Vec<&str> = (start..start + size)
@@ -1567,20 +1776,122 @@ impl Sentence<'_> {
     /// "Tea with Tom". A week or a weekend, like "next week" or "this weekend", is
     /// all of it, though a weekend not said to be which is the event's
     /// name, like "Weekend in Dorset". A day of the week that starts the
-    /// title and names the event, like "Friday drinks", stays in it.
+    /// title and names the event, like "Friday drinks", stays in it, and so
+    /// does a day with a name that does, like "Christmas drinks", when
+    /// another day's said.
     fn days(&mut self) -> Option<(Day, Option<Day>, Vec<Day>)> {
         let today = self.context.today;
         let ends = self.day_ends();
-        let plains: Vec<String> = self.words.iter().map(|word| word.plain.clone()).collect();
-        let plains: Vec<&str> = plains.iter().map(String::as_str).collect();
-        // A day of the week that names the event, as in "Tuesday club".
-        let names = |from: usize, size: usize| {
-            from == 0
-                && size == 1
-                && WEEKDAY_WORDS.iter().any(|(name, _)| Some(*name) == self.plain(0))
-                && self.free(1)
-        };
-        let mut best: Option<(usize, usize, Vec<DayReading>, String)> = None;
+        let mut best = self.longest_day(&ends, None)?;
+        if self.day_names_it(best.from, best.size)
+            && let Some(other) = self.longest_day(&ends, Some((best.from, best.size)))
+            && !self.may_count(other.from, other.size)
+            && !self.day_names_it(other.from, other.size)
+            && !self.weekday_names_it(other.from, other.size)
+            && (other.size > 1
+                || self.plain(other.from).is_some_and(|word| {
+                    DAY_WORDS.contains(&word) || is_written_day(word) || is_weekday(word)
+                }))
+        {
+            best = other;
+        }
+        let LongestDay { from, mut size, mut readings, said } = best;
+        let plains = self.plains();
+        // The day of the month after the day of the week, as in "wed 21",
+        // when it's one of the next two months' and nothing but when
+        // follows. A number on its own there is otherwise the title's.
+        if size == 1
+            && self.free(from + 1)
+            && self.role(from + 2).is_none_or(Role::is_when)
+            && let Some((_, weekday)) = WEEKDAY_WORDS.iter().find(|(name, _)| {
+                plains[from].get(..3).is_some_and(|short| name.starts_with(short))
+            })
+            && let Some(date) = self.plain(from + 1).and_then(figures)
+            && let Some(day) = (0..62)
+                .filter_map(|days| today.add_days(days))
+                .find(|day| day.day() == date && day.weekday() == *weekday)
+        {
+            size = 2;
+            readings[0].day = day;
+            readings.truncate(1);
+        }
+        let named = self.weekday_names_it(from, size);
+        if !named {
+            self.take(from, from + size, Role::Day);
+        }
+        let day = readings[0].day;
+        // Only when, a month, a quarter, a year or a named day that
+        // lasts is all of it too, as "next month" is somewhere to look.
+        let whole = self.reader.span(&said, today).filter(|span| {
+            let kinds = matches!(span.kind, SpanKind::Week | SpanKind::Weekend)
+                || (!self.event
+                    && matches!(
+                        span.kind,
+                        SpanKind::Month | SpanKind::Quarter | SpanKind::Year | SpanKind::Named
+                    ));
+            kinds && span.first == day
+        });
+        Some((
+            day,
+            whole.map(|span| span.last),
+            readings[1..].iter().map(|reading| reading.day).collect(),
+        ))
+    }
+
+    /// Whether a run of words is only a day of the week that names the
+    /// event, as in "Tuesday club".
+    fn weekday_names_it(&self, from: usize, size: usize) -> bool {
+        from == 0
+            && size == 1
+            && WEEKDAY_WORDS.iter().any(|(name, _)| Some(*name) == self.plain(0))
+            && self.free(1)
+    }
+
+    /// Whether a run of words is only a day with a name, like "Christmas",
+    /// "New Year" or "Mum's birthday", with a word of the title straight
+    /// after it, so it may be what the event is, like "Christmas drinks",
+    /// and nothing before it to say that it's when, as "on" does.
+    fn day_names_it(&self, from: usize, size: usize) -> bool {
+        let led = self.before(from, 1).is_some_and(|word| JOINERS.contains(&word));
+        let titled = self.free(from + size)
+            && !self.words[from + size - 1].text.ends_with(',')
+            && self.plain(from + size).is_some_and(|word| {
+                !could_say_when(word)
+                    && !JOINERS.contains(&word)
+                    && !FILLERS.contains(&word)
+                    && !DAY_WORDS.contains(&word)
+                    && !is_weekday(word)
+                    && !is_written_day(word)
+                    && word != "with"
+            });
+        if led || !titled {
+            return false;
+        }
+        self.is_named_day(from, from + size)
+    }
+
+    /// Whether the words from one place to another are a day with a name
+    /// and nothing else.
+    fn is_named_day(&self, from: usize, to: usize) -> bool {
+        let run: Vec<&str> = self.words[from..to].iter().map(|word| word.plain.as_str()).collect();
+        let tokens: Vec<Token> = tokens_of(&run).into_iter().map(|(token, _)| token).collect();
+        self.reader.parser(&tokens).names_a_day(0).contains(&tokens.len())
+    }
+
+    /// Whether the word at a place is "sat" or "sun" where it could be a
+    /// day beside a time, and not the exam or what's in the sky.
+    fn short_day(&self, at: usize) -> bool {
+        self.plain(at).is_some_and(|word| DAY_BY_TIME_WORDS.contains(&word))
+            && !self.words[at].text.starts_with("SAT")
+            && self.before(at, 1) != Some("the")
+    }
+
+    /// The longest run of words that's a day, as [`Sentence::days`] looks
+    /// for it, leaving out any of the words in `skip`.
+    fn longest_day(&self, ends: &[Vec<usize>], skip: Option<(usize, usize)>) -> Option<LongestDay> {
+        let today = self.context.today;
+        let plains = self.plains();
+        let mut best: Option<LongestDay> = None;
         for index in 0..self.words.len() {
             if !self.free(index) {
                 continue;
@@ -1596,11 +1907,14 @@ impl Sentence<'_> {
             let to_end = (index..self.words.len()).all(|at| self.free(at));
             let stops = ends[index].iter().copied().chain(to_end.then_some(self.words.len()));
             for size in stops.map(|end| end - index) {
+                if skip.is_some_and(|(from, most)| index < from + most && from < index + size) {
+                    continue;
+                }
                 // One that may be something else gives way to any other as long.
-                if best.as_ref().is_some_and(|(from, most, ..)| {
+                if best.as_ref().is_some_and(|LongestDay { from, size: most, .. }| {
                     size < *most
                         || (size == *most
-                            && !(names(*from, *most)
+                            && !(self.weekday_names_it(*from, *most)
                                 && index > 0
                                 && !self.may_not_be_when(index, size)
                                 && !self.words[index - 1].text.ends_with(','))
@@ -1670,50 +1984,11 @@ impl Sentence<'_> {
                 let said = run.join(" ");
                 let readings = self.reader.days(&said, today);
                 if !readings.is_empty() {
-                    best = Some((index, size, readings, said));
+                    best = Some(LongestDay { from: index, size, readings, said });
                 }
             }
         }
-        let (from, mut size, mut readings, said) = best?;
-        // The day of the month after the day of the week, as in "wed 21",
-        // when it's one of the next two months' and nothing but when
-        // follows. A number on its own there is otherwise the title's.
-        if size == 1
-            && self.free(from + 1)
-            && self.role(from + 2).is_none_or(Role::is_when)
-            && let Some((_, weekday)) = WEEKDAY_WORDS.iter().find(|(name, _)| {
-                plains[from].get(..3).is_some_and(|short| name.starts_with(short))
-            })
-            && let Some(date) = self.plain(from + 1).and_then(figures)
-            && let Some(day) = (0..62)
-                .filter_map(|days| today.add_days(days))
-                .find(|day| day.day() == date && day.weekday() == *weekday)
-        {
-            size = 2;
-            readings[0].day = day;
-            readings.truncate(1);
-        }
-        let named = names(from, size);
-        if !named {
-            self.take(from, from + size, Role::Day);
-        }
-        let day = readings[0].day;
-        // Only when, a month, a quarter, a year or a named day that
-        // lasts is all of it too, as "next month" is somewhere to look.
-        let whole = self.reader.span(&said, today).filter(|span| {
-            let kinds = matches!(span.kind, SpanKind::Week | SpanKind::Weekend)
-                || (!self.event
-                    && matches!(
-                        span.kind,
-                        SpanKind::Month | SpanKind::Quarter | SpanKind::Year | SpanKind::Named
-                    ));
-            kinds && span.first == day
-        });
-        Some((
-            day,
-            whole.map(|span| span.last),
-            readings[1..].iter().map(|reading| reading.day).collect(),
-        ))
+        best
     }
 
     /// A span said whole: "all week", "all of november", "the whole of
@@ -1958,6 +2233,14 @@ impl Sentence<'_> {
             let found = read_owned(words, today)?;
             if found.day < start.day { read_owned(words, start.day) } else { Some(found) }
         };
+        // "1 jan 2-3" is from 2 to 3 on the 1st, not from the 1st to the 3rd.
+        if let [.., one, other, hour] = left
+            && ((is_date(one) && is_month(other)) || (is_month(one) && is_date(other)))
+            && figures(hour).is_some_and(|hour| hour < 24)
+            && matches!(right, [end] if figures(end).is_some_and(|end| end <= 24))
+        {
+            return None;
+        }
         let own = |words: &[&str]| words.iter().map(|word| word.to_string()).collect::<Vec<_>>();
         // The month said before the day, as in "nov 6 to 8", or after it,
         // as in "6 nov to 8".
@@ -2108,6 +2391,11 @@ enum Length {
     Days(i64),
 }
 
+/// Whether a word could be so many metres, like "100m".
+fn short_metres(word: &str) -> bool {
+    word.strip_suffix('m').is_some_and(|figures| all_figures(figures, 1, 9))
+}
+
 /// How long, in one word: "1h30", "90m", "2h", "3d".
 fn short_length(word: &str) -> Option<Length> {
     let digits =
@@ -2169,8 +2457,13 @@ pub(crate) fn read(reader: &Reader, text: &str, context: &EventContext) -> Event
 
 /// Reads when something is, and nothing else, as an event's sentence
 /// would say it.
-pub(crate) fn when(reader: &Reader, text: &str, today: Day) -> Option<WhenReading> {
-    let context = EventContext::new(today, Time::from_minutes(0));
+pub(crate) fn when(
+    reader: &Reader,
+    text: &str,
+    today: Day,
+    now: Option<Time>,
+) -> Option<WhenReading> {
+    let context = EventContext { now, ..EventContext::new(today, Time::from_minutes(0)) };
     let heard = hear(reader, text, &context, false)?;
     heard.all_read.then_some(WhenReading {
         start_day: heard.start_day,
@@ -2208,6 +2501,7 @@ fn hear(reader: &Reader, text: &str, context: &EventContext, event: bool) -> Opt
     let mentioned = sentence.mentions();
     // The zone first, so a city in it isn't where it is, or its title.
     let time_zone = sentence.zone(&reader.zones.names);
+    let soon = sentence.soon();
     let whole_day = sentence.all_day();
     let (part, tonight) = sentence.part_of_day();
     // What the event is, which says the hours a bare hour's in, unless the
@@ -2222,8 +2516,10 @@ fn hear(reader: &Reader, text: &str, context: &EventContext, event: bool) -> Opt
     // Only an event repeats.
     let plains = sentence.plains();
     let repeating = event && (0..plains.len()).any(|at| says_repeat(&plains[at..]));
-    let ranged = if repeating { None } else { sentence.ranges() };
-    let time = if ranged.is_some_and(|range| range.times.is_some()) {
+    let ranged = if repeating || soon.is_some() { None } else { sentence.ranges() };
+    let time = if let Some((_, time)) = soon {
+        Some((Some(time), sentence.until(), false))
+    } else if ranged.is_some_and(|range| range.times.is_some()) {
         None
     } else {
         sentence.times(within)
@@ -2235,8 +2531,9 @@ fn hear(reader: &Reader, text: &str, context: &EventContext, event: bool) -> Opt
     let held = if event { sentence.hold_nth_weekends() } else { Vec::new() };
     let repeat_said = if event { sentence.repeats() } else { None };
     let length = hours.or_else(|| sentence.lasts(true));
-    let span = if ranged.is_some() { None } else { sentence.spans() };
-    let day = if ranged.is_some() || span.is_some() { None } else { sentence.days() };
+    let span = if ranged.is_some() || soon.is_some() { None } else { sentence.spans() };
+    let day =
+        if ranged.is_some() || span.is_some() || soon.is_some() { None } else { sentence.days() };
     for index in held {
         sentence.take(index, index + 1, Role::Title);
     }
@@ -2285,6 +2582,7 @@ fn hear(reader: &Reader, text: &str, context: &EventContext, event: bool) -> Opt
         .map(|range| range.start_day)
         .or(span.map(|(first, _)| first))
         .or(day.as_ref().map(|(day, ..)| *day))
+        .or(soon.map(|(day, _)| day))
         .or(tonight.then_some(today));
     let repeated =
         repeat_said.and_then(|said| sentence.repeat(&said, given.unwrap_or(context.fallback_day)));

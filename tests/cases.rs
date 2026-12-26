@@ -90,6 +90,10 @@ fn day(case: &Value, key: &str) -> Day {
         .unwrap_or_else(|| panic!("no {key} in {case}"))
 }
 
+fn time(case: &Value, key: &str) -> Option<Time> {
+    Time::parse(case[key].as_str()?)
+}
+
 /// Runs a file of cases through a reader, and fails with the first few
 /// that read differently.
 fn run(name: &str, read: impl Fn(&Value, &str, &Reader, &Fixture) -> Value) {
@@ -168,14 +172,19 @@ fn events() {
                     .collect()
             })
             .unwrap_or_default();
-        let context = EventContext { mentions, ..EventContext::new(today, fixture.fallback_time) };
+        let now = time(case, "now");
+        let context =
+            EventContext { mentions, now, ..EventContext::new(today, fixture.fallback_time) };
         json!(reader.event(said, &context))
     });
 }
 
 #[test]
 fn when() {
-    run("when", |case, said, reader, _| json!(reader.when(said, day(case, "today"))));
+    run("when", |case, said, reader, _| match time(case, "now") {
+        Some(now) => json!(reader.when_from(said, day(case, "today"), now)),
+        None => json!(reader.when(said, day(case, "today"))),
+    });
 }
 
 /// When something is, read on its own, is when an event's sentence of it
@@ -188,7 +197,7 @@ fn when_is_as_an_event_says() {
     let mut readers: HashMap<String, Reader> = HashMap::new();
     for line in text.lines() {
         let case: Value = serde_json::from_str(line).unwrap();
-        if case.get("mentions").is_some() {
+        if case.get("mentions").is_some() || case.get("now").is_some() {
             continue;
         }
         let said = case["text"].as_str().unwrap();

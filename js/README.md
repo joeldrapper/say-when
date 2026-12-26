@@ -55,8 +55,10 @@ Deno, Bun, browsers and workers. It has no dependencies.
 - **An event typed as a sentence**: `reader.event(text, { today,
   fallbackTime })` reads its title, when it is, how it repeats, where it
   is, who's mentioned and its time zone, with what each word was read as.
+  Given the time it is as `now` too, it reads "in 2 hours".
 - **When something is, and nothing else**: `reader.when(text, today)`, or
-  `null` if anything typed isn't.
+  `null` if anything typed isn't. `reader.when(text, today, now)` reads "in
+  2 hours" too.
 - **A time of day**: `readClock('half three')` is `'15:30'`.
 
 ```ts

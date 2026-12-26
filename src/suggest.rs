@@ -30,9 +30,9 @@ enum Length {
 fn unit(word: &str) -> Option<(Length, &'static str)> {
     Some(match word {
         "d" | "day" | "days" => (Length::Days(1), "day"),
-        "w" | "wk" | "week" | "weeks" => (Length::Days(7), "week"),
-        "mo" | "month" | "months" => (Length::Month, "month"),
-        "y" | "yr" | "year" | "years" => (Length::Year, "year"),
+        "w" | "wk" | "wks" | "week" | "weeks" => (Length::Days(7), "week"),
+        "mo" | "mos" | "mth" | "mths" | "month" | "months" => (Length::Month, "month"),
+        "y" | "yr" | "yrs" | "year" | "years" => (Length::Year, "year"),
         _ => return None,
     })
 }
@@ -93,7 +93,7 @@ fn ordinal(word: &str) -> Option<i64> {
     })
 }
 
-fn capitalise(word: &str) -> String {
+pub(crate) fn capitalise(word: &str) -> String {
     let mut letters = word.chars();
     letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
 }
@@ -183,6 +183,14 @@ impl Suggester {
             if any {
                 return found;
             }
+        }
+
+        // "fortnight" and "a fortnight", in full or nearly.
+        let bare = text.strip_prefix("in ").unwrap_or(text);
+        let bare = bare.strip_prefix("a ").unwrap_or(bare);
+        if bare.len() >= 4 && "fortnight".starts_with(bare) {
+            push(today.add_days(14), Some("In 2 weeks".to_string()));
+            return found;
         }
 
         // "9/12", "9-12", "9.12", the day or the month first as it's written here

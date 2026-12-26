@@ -381,7 +381,13 @@ impl Reader {
     /// tomorrow", or it says nothing of when it starts, like "for 2
     /// hours".
     pub fn when(&self, text: &str, today: Day) -> Option<WhenReading> {
-        event::when(self, text, today)
+        event::when(self, text, today, None)
+    }
+
+    /// When something is, as [`Reader::when`] reads it, and so long from
+    /// `now` too: "in 2 hours", "in half an hour", "20 minutes from now".
+    pub fn when_from(&self, text: &str, today: Day, now: Time) -> Option<WhenReading> {
+        event::when(self, text, today, Some(now))
     }
 
     /// The days what's typed in a date picker's search might mean, the
@@ -397,11 +403,28 @@ impl Reader {
         // whatever else a longer phrase might mean.
         let short = suggest::Suggester { today, locale: self.options.locale }.days(&text);
         let read = self.days(&text, today).into_iter().filter(|reading| reading.day >= today);
+        // "3 working days", with the "in" before it left unsaid, as it can
+        // be from "3 weeks".
+        let counted = short.is_empty()
+            && matches!(
+                words::tokens(&text)[..],
+                [words::Token::Number(..), words::Token::Word(_), ..]
+            );
+        let read: Vec<DayReading> = read.collect();
         let mut found: Vec<DaySuggestion> = Vec::new();
+        if counted && read.is_empty() {
+            for DayReading { day, how, about } in self.days(&format!("in {text}"), today) {
+                if day < today {
+                    continue;
+                }
+                let name = how.map(|how| suggest::capitalise(&how));
+                found.push(DaySuggestion { day, name, about });
+            }
+        }
         let all = short
             .into_iter()
             .map(|(day, name)| (day, name, None))
-            .chain(read.map(|reading| (reading.day, None, reading.about)));
+            .chain(read.into_iter().map(|reading| (reading.day, None, reading.about)));
         for (day, name, about) in all {
             if found.iter().any(|each| each.day == day) {
                 continue;
